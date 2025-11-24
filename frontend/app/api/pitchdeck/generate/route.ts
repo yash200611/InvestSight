@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import * as finnhub from '@/lib/services/finnhub';
-import * as fmp from '@/lib/services/fmp';
 import { createServerSupabaseClient } from '@/lib/supabase';
 
 const openai = new OpenAI({
@@ -12,8 +11,11 @@ const openai = new OpenAI({
  * MODULE D: Pitch Decks - Generate AI Pitch Deck
  * POST /api/pitchdeck/generate
  * Body: {
- *   symbol: "AAPL",
- *   deckType: "M&A" | "Capital Raise" | "Overview"
+ *   ticker: "AAPL",
+ *   target_ticker?: "OPENAI",
+ *   deck_type: "M&A" | "IPO" | "General",
+ *   advisors?: ["Goldman Sachs", "Evercore"],
+ *   deal_type?: "M&A" | "IPO" | "General"
  * }
  * Returns: {
  *   deckId: string,
@@ -47,23 +49,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Symbol required' }, { status: 400 });
     }
 
-    // Step 1: Fetch company data (Acquirer)
-    const [profile, incomeStatements, keyMetrics] = await Promise.all([
+    // Step 1: Fetch company data (Acquirer) using Finnhub only
+    const [profile, metrics] = await Promise.all([
       finnhub.getProfile(symbol),
-      fmp.getIncomeStatements(symbol, 5),
-      fmp.getKeyMetrics(symbol, 1),
+      finnhub.getBasicFinancials(symbol),
     ]);
 
-    const latestIncome = incomeStatements[0] || {};
-    const latestMetrics = keyMetrics[0] || {};
+    // Extract financial data from Finnhub metrics
+    const marketCap = (profile.marketCapitalization || 0) * 1_000_000; // Finnhub returns in millions
+    const ebitdaPerShare = metrics.metric?.ebitdPerShareTTM || 0;
+    const epsAnnual = metrics.metric?.epsAnnual || 0;
+    const sharesOutstanding = (profile.shareOutstanding || 0) * 1_000_000; // Finnhub returns in millions
+
+    // Calculate TTM financials
+    const ebitda = ebitdaPerShare * sharesOutstanding;
+    const netIncome = epsAnnual * sharesOutstanding;
+
+    // Estimate revenue from EBITDA margin (typical tech margin ~30%)
+    const ebitdaMargin = metrics.metric?.operatingMarginTTM || 0.30;
+    const revenue = ebitdaMargin > 0 ? ebitda / ebitdaMargin : marketCap * 0.3;
 
     const acquirerData = {
       name: profile.name || symbol,
       ticker: symbol,
       sector: profile.finnhubIndustry || 'N/A',
-      marketCap: latestMetrics.marketCap || profile.marketCapitalization * 1_000_000,
-      revenue: latestIncome.revenue,
-      ebitda: latestIncome.ebitda,
+      marketCap: marketCap,
+      revenue: revenue,
+      ebitda: ebitda,
+      netIncome: netIncome,
     };
 
     // Step 1b: Fetch Target Data (if applicable)
@@ -81,18 +94,27 @@ export async function POST(request: NextRequest) {
           type: 'Private'
         };
       } else {
-        // Try fetching as public
+        // Try fetching as public using Finnhub
         try {
-          const [tProfile, tIncome] = await Promise.all([
+          const [tProfile, tMetrics] = await Promise.all([
             finnhub.getProfile(target_ticker),
-            fmp.getIncomeStatements(target_ticker, 1),
+            finnhub.getBasicFinancials(target_ticker),
           ]);
+
+          const tMarketCap = (tProfile.marketCapitalization || 0) * 1_000_000;
+          const tEbitdaPerShare = tMetrics.metric?.ebitdPerShareTTM || 0;
+          const tSharesOutstanding = (tProfile.shareOutstanding || 0) * 1_000_000;
+          const tEbitda = tEbitdaPerShare * tSharesOutstanding;
+          const tEbitdaMargin = tMetrics.metric?.operatingMarginTTM || 0.30;
+          const tRevenue = tEbitdaMargin > 0 ? tEbitda / tEbitdaMargin : tMarketCap * 0.3;
+
           targetData = {
             name: tProfile.name || target_ticker,
             ticker: target_ticker,
             sector: tProfile.finnhubIndustry || 'N/A',
-            revenue: tIncome[0]?.revenue,
-            ebitda: tIncome[0]?.ebitda,
+            marketCap: tMarketCap,
+            revenue: tRevenue,
+            ebitda: tEbitda,
             type: 'Public'
           };
         } catch (e) {

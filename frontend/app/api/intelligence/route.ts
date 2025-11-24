@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import * as finnhub from '@/lib/services/finnhub';
-import * as fmp from '@/lib/services/fmp';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -10,7 +9,7 @@ const openai = new OpenAI({
 /**
  * MODULE E: Intelligence - Company Strategic Snapshot
  * GET /api/intelligence?symbol=AAPL
- * Returns comprehensive company intelligence with AI insights
+ * Returns comprehensive company intelligence with AI insights (Finnhub only)
  */
 export async function GET(request: NextRequest) {
   try {
@@ -21,47 +20,44 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Symbol required' }, { status: 400 });
     }
 
-    // Step 1: Fetch all data in parallel
-    const [profile, quote, peers, news, incomeStatements, keyMetrics, ratios] = await Promise.all([
+    // Fetch all data in parallel from Finnhub only
+    const [profile, quote, peers, news, metrics] = await Promise.all([
       finnhub.getProfile(symbol),
       finnhub.getQuote(symbol),
       finnhub.getPeers(symbol),
       finnhub.getCompanyNews(symbol, 30),
-      fmp.getIncomeStatements(symbol, 5),
-      fmp.getKeyMetrics(symbol, 5),
-      fmp.getRatios(symbol, 5),
+      finnhub.getBasicFinancials(symbol),
     ]);
 
-    // Step 2: Build chart data (5-year trends)
-    const chartData = incomeStatements.map(stmt => ({
-      date: stmt.date,
-      revenue: stmt.revenue / 1_000_000_000, // Convert to billions
-      ebitda: stmt.ebitda / 1_000_000_000,
-      netIncome: stmt.netIncome / 1_000_000_000,
-    }));
+    // Calculate financials from metrics
+    const marketCap = (profile.marketCapitalization || 0) * 1_000_000;
+    const sharesOutstanding = (profile.shareOutstanding || 0) * 1_000_000;
+    const ebitdaPerShare = metrics.metric?.ebitdPerShareTTM || 0;
+    const epsAnnual = metrics.metric?.epsAnnual || 0;
+    const ebitda = ebitdaPerShare * sharesOutstanding;
+    const netIncome = epsAnnual * sharesOutstanding;
+    const operatingMargin = metrics.metric?.operatingMarginTTM || 0.30;
+    const netMargin = metrics.metric?.netProfitMarginTTM || 0.25;
+    const revenue = operatingMargin > 0 ? ebitda / operatingMargin : marketCap * 0.3;
 
-    // Step 3: Generate AI insights
-    const latestIncome = incomeStatements[0] || {};
-    const latestMetrics = keyMetrics[0] || {};
-    const latestRatios = ratios[0] || {};
-
+    // Generate AI insights
     const aiPrompt = `You are an investment banking analyst providing strategic insights.
 
 Company: ${profile.name} (${symbol})
 Sector: ${profile.finnhubIndustry || 'N/A'}
 Current Price: $${quote.c}
-Market Cap: $${((latestMetrics.marketCap || 0) / 1_000_000_000).toFixed(1)}B
+Market Cap: $${(marketCap / 1_000_000_000).toFixed(1)}B
 
 Financial Performance (Latest):
-- Revenue: $${((latestIncome.revenue || 0) / 1_000_000_000).toFixed(1)}B
-- EBITDA: $${((latestIncome.ebitda || 0) / 1_000_000_000).toFixed(1)}B
-- Net Income: $${((latestIncome.netIncome || 0) / 1_000_000_000).toFixed(1)}B
-- EBITDA Margin: ${((latestIncome.ebitdaratio || 0) * 100).toFixed(1)}%
+- Revenue: $${(revenue / 1_000_000_000).toFixed(1)}B
+- EBITDA: $${(ebitda / 1_000_000_000).toFixed(1)}B
+- Net Income: $${(netIncome / 1_000_000_000).toFixed(1)}B
+- Operating Margin: ${(operatingMargin * 100).toFixed(1)}%
 
 Valuation Metrics:
-- P/E Ratio: ${(latestMetrics.peRatio || 0).toFixed(1)}x
-- EV/EBITDA: ${(latestMetrics.enterpriseValueOverEBITDA || 0).toFixed(1)}x
-- ROE: ${((latestRatios.returnOnEquity || 0) * 100).toFixed(1)}%
+- P/E Ratio: ${(metrics.metric?.peTTM || 0).toFixed(1)}x
+- EV/EBITDA: ${(metrics.metric?.evEbitdaTTM || 0).toFixed(1)}x
+- ROE: ${((metrics.metric?.returnOnEquityTTM || 0) * 100).toFixed(1)}%
 
 Provide a concise strategic analysis with:
 
@@ -87,13 +83,13 @@ Keep each section to 2-3 sentences. Be specific and actionable.`;
       aiInsights = 'AI insights currently unavailable. Please try again later.';
     }
 
-    // Step 4: Build response
+    // Build response
     const response = {
       profile: {
         name: profile.name,
         ticker: symbol,
         sector: profile.finnhubIndustry,
-        marketCap: latestMetrics.marketCap || profile.marketCapitalization * 1_000_000,
+        marketCap: marketCap,
         logo: profile.logo,
         weburl: profile.weburl,
       },
@@ -107,25 +103,25 @@ Keep each section to 2-3 sentences. Be specific and actionable.`;
       },
       financials: {
         latest: {
-          revenue: latestIncome.revenue,
-          ebitda: latestIncome.ebitda,
-          netIncome: latestIncome.netIncome,
-          ebitdaMargin: latestIncome.ebitdaratio,
-          netMargin: latestIncome.netIncomeRatio,
+          revenue: revenue,
+          ebitda: ebitda,
+          netIncome: netIncome,
+          ebitdaMargin: operatingMargin,
+          netMargin: netMargin,
         },
-        historical: chartData,
+        historical: [], // Historical data not available in free Finnhub
       },
       valuation: {
-        peRatio: latestMetrics.peRatio,
-        priceToBook: latestMetrics.pbRatio,
-        evToEbitda: latestMetrics.enterpriseValueOverEBITDA,
-        evToSales: latestMetrics.evToSales,
+        peRatio: metrics.metric?.peTTM || 0,
+        priceToBook: metrics.metric?.pbAnnual || 0,
+        evToEbitda: metrics.metric?.evEbitdaTTM || 0,
+        evToSales: metrics.metric?.evRevenueTTM || 0,
       },
       performance: {
-        roe: latestRatios.returnOnEquity,
-        roa: latestRatios.returnOnAssets,
-        debtToEquity: latestRatios.debtEquityRatio,
-        currentRatio: latestRatios.currentRatio,
+        roe: metrics.metric?.returnOnEquityTTM || 0,
+        roa: metrics.metric?.returnOnAssetsTTM || 0,
+        debtToEquity: metrics.metric?.['long TermDebt/equityAnnual'] || 0,
+        currentRatio: metrics.metric?.currentRatioAnnual || 0,
       },
       peers: peers.slice(0, 5),
       news: news.slice(0, 10).map(item => ({

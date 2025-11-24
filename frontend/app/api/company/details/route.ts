@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as finnhub from '@/lib/services/finnhub';
-import * as fmp from '@/lib/services/fmp';
 
 /**
  * MODULE A: Comps - Company Details
  * GET /api/company/details?symbol=AAPL
- * Returns comprehensive company data from Finnhub + FMP
+ * Returns comprehensive company data from Finnhub
  */
 export async function GET(request: NextRequest) {
   try {
@@ -16,24 +15,35 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Symbol parameter required' }, { status: 400 });
     }
 
-    // Fetch data in parallel
-    const [profile, incomeStatements, keyMetrics, ratios] = await Promise.all([
+    // Fetch data in parallel from Finnhub only
+    const [profile, metrics] = await Promise.all([
       finnhub.getProfile(symbol),
-      fmp.getIncomeStatements(symbol, 5),
-      fmp.getKeyMetrics(symbol, 5),
-      fmp.getRatios(symbol, 5),
+      finnhub.getBasicFinancials(symbol),
     ]);
+
+    // Calculate financials from metrics
+    const marketCap = (profile.marketCapitalization || 0) * 1_000_000;
+    const sharesOutstanding = (profile.shareOutstanding || 0) * 1_000_000;
+    const ebitdaPerShare = metrics.metric?.ebitdPerShareTTM || 0;
+    const epsAnnual = metrics.metric?.epsAnnual || 0;
+    const ebitda = ebitdaPerShare * sharesOutstanding;
+    const netIncome = epsAnnual * sharesOutstanding;
+    const ebitdaMargin = metrics.metric?.operatingMarginTTM || 0.30;
+    const revenue = ebitdaMargin > 0 ? ebitda / ebitdaMargin : marketCap * 0.3;
 
     const response = {
       profile,
       financials: {
-        incomeStatements,
-        latestRevenue: incomeStatements[0]?.revenue || 0,
-        latestEbitda: incomeStatements[0]?.ebitda || 0,
-        latestNetIncome: incomeStatements[0]?.netIncome || 0,
+        latestRevenue: revenue,
+        latestEbitda: ebitda,
+        latestNetIncome: netIncome,
       },
-      keyMetrics,
-      ratios,
+      keyMetrics: metrics.metric || {},
+      ratios: {
+        peRatio: metrics.metric?.peTTM || 0,
+        pbRatio: metrics.metric?.pbAnnual || 0,
+        debtToEquity: metrics.metric?.['longTermDebt/equityAnnual'] || 0,
+      },
     };
 
     return NextResponse.json(response);
