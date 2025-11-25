@@ -18,7 +18,7 @@ export default function FootballFieldChart({
   if (currentValue) allValues.push(currentValue);
   const min = Math.min(...allValues);
   const max = Math.max(...allValues);
-  const range = max - min;
+  const range = max - min || 1; // Avoid division by zero
 
   const getPosition = (value: number) => ((value - min) / range) * 100;
 
