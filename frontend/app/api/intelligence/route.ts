@@ -1,16 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import * as finnhub from '@/lib/services/finnhub';
-import { getMockIntelligence } from '@/lib/mock/intelligence';
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
 
 /**
  * MODULE E: Intelligence - Company Strategic Snapshot
  * GET /api/intelligence?symbol=AAPL
- * Returns comprehensive company intelligence with AI insights (Finnhub only)
+ * Returns comprehensive company intelligence with AI insights (REAL DATA ONLY)
  */
 export async function GET(request: NextRequest) {
   try {
@@ -21,13 +16,28 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Symbol required' }, { status: 400 });
     }
 
-    // If required API keys are missing, return mock data immediately
-    if (!process.env.FINNHUB_API_KEY || !process.env.OPENAI_API_KEY) {
-      console.warn('Missing Finnhub or OpenAI API key – returning mock intelligence');
-      return NextResponse.json(getMockIntelligence(symbol));
+    // Check for required API keys
+    if (!process.env.FINNHUB_API_KEY) {
+      console.error('[INTELLIGENCE] Finnhub API key missing');
+      return NextResponse.json({
+        error: 'Finnhub API key not configured. Please add FINNHUB_API_KEY to environment variables.'
+      }, { status: 500 });
     }
 
-    // Fetch all data in parallel from Finnhub only
+    if (!process.env.OPENAI_API_KEY) {
+      console.error('[INTELLIGENCE] OpenAI API key missing');
+      return NextResponse.json({
+        error: 'OpenAI API key not configured. Please add OPENAI_API_KEY to environment variables.'
+      }, { status: 500 });
+    }
+
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+
+    console.log(`[INTELLIGENCE] Fetching data for ${symbol}...`);
+
+    // Fetch all data in parallel from Finnhub
     const [profile, quote, peers, news, metrics] = await Promise.all([
       finnhub.getProfile(symbol),
       finnhub.getQuote(symbol),
@@ -74,19 +84,15 @@ Provide a concise strategic analysis with:
 
 Keep each section to 2-3 sentences. Be specific and actionable.`;
 
-    let aiInsights: string;
-    try {
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4',
-        messages: [{ role: 'user', content: aiPrompt }],
-        temperature: 0.7,
-        max_tokens: 1000,
-      });
-      aiInsights = completion.choices[0].message.content || 'AI insights unavailable';
-    } catch (aiError) {
-      console.error('OpenAI error:', aiError);
-      aiInsights = 'AI insights currently unavailable. Please try again later.';
-    }
+    console.log('[INTELLIGENCE] Generating AI insights...');
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4',
+      messages: [{ role: 'user', content: aiPrompt }],
+      temperature: 0.7,
+      max_tokens: 1000,
+    });
+
+    const aiInsights = completion.choices[0].message.content || 'AI insights unavailable';
 
     // Build response
     const response = {
@@ -114,7 +120,7 @@ Keep each section to 2-3 sentences. Be specific and actionable.`;
           ebitdaMargin: operatingMargin,
           netMargin: netMargin,
         },
-        historical: [], // Historical data not available in free Finnhub
+        historical: [],
       },
       valuation: {
         peRatio: metrics.metric?.peTTM || 0,
@@ -139,10 +145,14 @@ Keep each section to 2-3 sentences. Be specific and actionable.`;
       aiInsights,
     };
 
+    console.log('[INTELLIGENCE] Successfully generated intelligence for', symbol);
     return NextResponse.json(response);
+
   } catch (error: any) {
-    console.error('Intelligence fetch error:', error);
-    const symbol = request.nextUrl.searchParams.get('symbol') || 'UNKNOWN';
-    return NextResponse.json(getMockIntelligence(symbol), { status: 200 });
+    console.error('[INTELLIGENCE] Error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch company intelligence' },
+      { status: 500 }
+    );
   }
 }
