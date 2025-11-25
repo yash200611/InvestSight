@@ -4,10 +4,10 @@ import { useState } from "react";
 
 interface PeerRow {
   ticker: string;
-  ev_ebitda: number;
-  ev_revenue: number;
-  pe_ratio: number;
-  ebitda_margin: number;
+  ev_ebitda?: number;
+  ev_revenue?: number;
+  pe_ratio?: number;
+  ebitda_margin?: number;
 }
 
 export default function CompsTable({ peers }: { peers: PeerRow[] }) {
@@ -50,8 +50,14 @@ export default function CompsTable({ peers }: { peers: PeerRow[] }) {
     return 0;
   });
 
-  const formatMultiple = (num: number) => `${num.toFixed(1)}x`;
-  const formatPercent = (num: number) => `${num.toFixed(1)}%`;
+  const formatMultiple = (num: number | null | undefined) => {
+    if (num == null || isNaN(num)) return '—';
+    return `${num.toFixed(1)}x`;
+  };
+  const formatPercent = (num: number | null | undefined) => {
+    if (num == null || isNaN(num)) return '—';
+    return `${num.toFixed(1)}%`;
+  };
 
   return (
     <div
@@ -129,31 +135,31 @@ export default function CompsTable({ peers }: { peers: PeerRow[] }) {
             <tr>
               <td style={{ padding: "0.75rem 1rem", color: "#374151" }}>Mean</td>
               <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
-                {formatMultiple(peers.reduce((sum, p) => sum + p.ev_ebitda, 0) / peers.length)}
+                {formatMultiple(peers.filter(p => p.ev_ebitda != null).reduce((sum, p) => sum + (p.ev_ebitda || 0), 0) / peers.filter(p => p.ev_ebitda != null).length)}
               </td>
               <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
-                {formatMultiple(peers.reduce((sum, p) => sum + p.ev_revenue, 0) / peers.length)}
+                {formatMultiple(peers.filter(p => p.ev_revenue != null).reduce((sum, p) => sum + (p.ev_revenue || 0), 0) / peers.filter(p => p.ev_revenue != null).length)}
               </td>
               <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
-                {formatMultiple(peers.reduce((sum, p) => sum + p.pe_ratio, 0) / peers.length)}
+                {formatMultiple(peers.filter(p => p.pe_ratio != null).reduce((sum, p) => sum + (p.pe_ratio || 0), 0) / peers.filter(p => p.pe_ratio != null).length)}
               </td>
               <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
-                {formatPercent(peers.reduce((sum, p) => sum + p.ebitda_margin, 0) / peers.length)}
+                {formatPercent(peers.filter(p => p.ebitda_margin != null).reduce((sum, p) => sum + (p.ebitda_margin || 0), 0) / peers.filter(p => p.ebitda_margin != null).length)}
               </td>
             </tr>
             <tr>
               <td style={{ padding: "0.75rem 1rem", color: "#374151" }}>Median</td>
               <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
-                {formatMultiple(calculateMedian(peers.map(p => p.ev_ebitda)))}
+                {formatMultiple(calculateMedian(peers.map(p => p.ev_ebitda).filter((v): v is number => v != null)))}
               </td>
               <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
-                {formatMultiple(calculateMedian(peers.map(p => p.ev_revenue)))}
+                {formatMultiple(calculateMedian(peers.map(p => p.ev_revenue).filter((v): v is number => v != null)))}
               </td>
               <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
-                {formatMultiple(calculateMedian(peers.map(p => p.pe_ratio)))}
+                {formatMultiple(calculateMedian(peers.map(p => p.pe_ratio).filter((v): v is number => v != null)))}
               </td>
               <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
-                {formatPercent(calculateMedian(peers.map(p => p.ebitda_margin)))}
+                {formatPercent(calculateMedian(peers.map(p => p.ebitda_margin).filter((v): v is number => v != null)))}
               </td>
             </tr>
           </tfoot>

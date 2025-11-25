@@ -1,17 +1,18 @@
 interface Summary {
-  median_ev_ebitda?: number | null;
-  median_pe?: number | null;
+  medianEvEbitda?: number | null;
+  medianPE?: number | null;
+  medianEvRevenue?: number | null;
 }
 
 export default function CompsSummary({ summary }: { summary: Summary | null }) {
   if (!summary) return null;
 
   const formatMultiple = (num?: number | null) => {
-  if (num === undefined || num === null || Number.isNaN(num)) {
-    return "—";
-  }
-  return `${num.toFixed(1)}x`;
-};
+    if (num === undefined || num === null || Number.isNaN(num)) {
+      return "—";
+    }
+    return `${num.toFixed(1)}x`;
+  };
 
   return (
     <div
@@ -20,11 +21,12 @@ export default function CompsSummary({ summary }: { summary: Summary | null }) {
         gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
         gap: "1rem",
         marginTop: "1.5rem",
+        marginBottom: "1.5rem",
       }}
     >
-      <SummaryCard label="Median EV/EBITDA" value={formatMultiple(summary.median_ev_ebitda)} />
-      <SummaryCard label="Median P/E" value={formatMultiple(summary.median_pe)} />
-      <SummaryCard label="Comp Range" value="—" />
+      <SummaryCard label="Median EV/EBITDA" value={formatMultiple(summary.medianEvEbitda)} />
+      <SummaryCard label="Median P/E" value={formatMultiple(summary.medianPE)} />
+      <SummaryCard label="Median EV/Revenue" value={formatMultiple(summary.medianEvRevenue)} />
     </div>
   );
 }
