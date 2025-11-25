@@ -1,25 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { dealsStore } from '@/lib/stores/deals';
 
 /**
  * MODULE C: Deals - Create New Deal
  * POST /api/deals/create
- * Body: {
- *   name: string,
- *   company: string,
- *   value: number,
- *   stage: string
- * }
+ * Creates a new deal in in-memory store
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
-
     const body = await request.json();
-    const { name, company, value, stage } = body;
+    const { name, company_ticker, deal_value, stage, deal_type, sector } = body;
 
     // Validation
     if (!name || !stage) {
@@ -29,25 +19,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create deal
-    const { data: deal, error } = await supabase
-      .from('deals')
-      .insert({
-        name,
-        company_ticker: company,
-        deal_value: value,
-        stage,
-        created_at: new Date().toISOString(),
-      })
-      .select()
-      .single();
+    // Create new deal
+    const newDeal = dealsStore.create({
+      name,
+      stage,
+      company_ticker: company_ticker || null,
+      deal_value: deal_value ? Number(deal_value) : null,
+      deal_type: deal_type || null,
+      sector: sector || null,
+      status: 'Active',
+      user_id: 'demo-user',
+    });
 
-    if (error) {
-      console.error('Supabase insert error:', error);
-      throw error;
-    }
+    console.log('[DEALS API] Created deal:', newDeal.name);
+    console.log('[DEALS API] Total deals:', dealsStore.getAll().length);
 
-    return NextResponse.json(deal);
+    return NextResponse.json(newDeal);
   } catch (error: any) {
     console.error('Create deal error:', error);
     return NextResponse.json(

@@ -86,6 +86,10 @@ export async function POST(request: NextRequest) {
       valuationLow: Math.round(evLow / 1_000_000),
       valuationMid: Math.round(evMid / 1_000_000),
       valuationHigh: Math.round(evHigh / 1_000_000),
+      valuation_range: {
+        low: Math.round(evLow / 1_000_000),
+        high: Math.round(evHigh / 1_000_000),
+      },
       equityLow: equityLow ? Math.round(equityLow / 1_000_000) : undefined,
       equityMid: equityMid ? Math.round(equityMid / 1_000_000) : undefined,
       equityHigh: equityHigh ? Math.round(equityHigh / 1_000_000) : undefined,

@@ -1,0 +1,106 @@
+/* design-tokens.css – Global design system for InvestSight */
+
+:root {
+  /* Primary palette – deep navy with gold accent (Goldman Sachs vibe) */
+  --color-primary-100: #0A0F33; /* dark navy */
+  --color-primary-200: #1A237E; /* navy */
+  --color-primary-300: #3949AB; /* medium blue */
+  --color-primary-400: #5C6BC0; /* soft blue */
+  --color-primary-500: #7986CB; /* lighter blue */
+
+  --color-accent-100: #C9A86A; /* gold */
+  --color-accent-200: #E6C86F; /* lighter gold */
+  --color-accent-300: #F5D68F; /* pale gold */
+
+  /* Neutrals */
+  --color-neutral-50: #F9FAFB;   /* very light gray */
+  --color-neutral-100: #F3F4F6;  /* light gray */
+  --color-neutral-200: #E5E7EB;  /* gray */
+  --color-neutral-300: #D1D5DB;  /* medium gray */
+  --color-neutral-400: #9CA3AF;  /* dark gray */
+  --color-neutral-500: #6B7280;  /* darker */
+  --color-neutral-600: #374151;  /* darkest */
+
+  /* Success / warning / error */
+  --color-success-500: #10B981; /* emerald */
+  --color-warning-500: #F59E0B; /* amber */
+  --color-error-500: #EF4444;   /* red */
+
+  /* Typography */
+  --font-family-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-size-base: 14px;
+  --font-size-sm: 12px;
+  --font-size-lg: 18px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 600;
+
+  /* Spacing */
+  --spacing-0: 0;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 24px;
+  --spacing-6: 32px;
+
+  /* Border radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+  --shadow-lg: 0 10px 15px rgba(0,0,0,0.15);
+}
+
+/* Dark mode overrides – toggle via .dark class on <html> */
+html.dark {
+  --color-primary-100: #0A0F33;
+  --color-primary-200: #1A237E;
+  --color-primary-300: #3949AB;
+  --color-primary-400: #5C6BC0;
+  --color-primary-500: #7986CB;
+
+  --color-neutral-50: #1F2937;   /* dark gray */
+  --color-neutral-100: #111827;  /* darker */
+  --color-neutral-200: #374151;  /* darkest */
+  --color-neutral-300: #4B5563;
+  --color-neutral-400: #6B7280;
+  --color-neutral-500: #9CA3AF;
+  --color-neutral-600: #D1D5DB;
+}
+
+/* Global resets */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  background-color: var(--color-neutral-50);
+  color: var(--color-neutral-600);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--color-primary-300);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input, select, textarea {
+  font-family: inherit;
+}

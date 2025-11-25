@@ -10,6 +10,9 @@ interface Deal {
   stage: string;
   company_ticker?: string;
   deal_value?: number;
+  deal_type?: string;
+  sector?: string;
+  status?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -30,6 +33,9 @@ export default function DealsPage() {
   const [name, setName] = useState("");
   const [stage, setStage] = useState("sourcing");
   const [dealValue, setDealValue] = useState("");
+  const [ticker, setTicker] = useState("");
+  const [dealType, setDealType] = useState("M&A");
+  const [sector, setSector] = useState("");
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
 
   async function refresh() {
@@ -49,14 +55,23 @@ export default function DealsPage() {
     setError(null);
     setLoading(true);
     try {
-      const payload: { name: string; stage: string; deal_value?: number } = {
+      const payload: any = {
         name,
         stage,
       };
       if (dealValue) payload.deal_value = Number(dealValue);
+      if (ticker) payload.company_ticker = ticker;
+      if (dealType) payload.deal_type = dealType;
+      if (sector) payload.sector = sector;
+
       await createDeal(payload);
+
+      // Reset form
       setName("");
       setDealValue("");
+      setTicker("");
+      setDealType("M&A");
+      setSector("");
       setShowCreateForm(false);
       await refresh();
     } catch (err: any) {
@@ -180,13 +195,71 @@ export default function DealsPage() {
               </div>
               <div>
                 <label style={{ fontSize: 12, color: "#6B7280", display: "block", marginBottom: 4 }}>
-                  Deal Value
+                  Deal Value ($)
                 </label>
                 <input
                   type="number"
-                  placeholder="Enter value"
+                  placeholder="5000000000"
                   value={dealValue}
                   onChange={(e) => setDealValue(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.5rem 0.75rem",
+                    border: "1px solid #E5E7EB",
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, color: "#6B7280", display: "block", marginBottom: 4 }}>
+                  Company Ticker (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="AAPL"
+                  value={ticker}
+                  onChange={(e) => setTicker(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.5rem 0.75rem",
+                    border: "1px solid #E5E7EB",
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, color: "#6B7280", display: "block", marginBottom: 4 }}>
+                  Deal Type
+                </label>
+                <select
+                  value={dealType}
+                  onChange={(e) => setDealType(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.5rem 0.75rem",
+                    border: "1px solid #E5E7EB",
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
+                >
+                  <option value="M&A">M&A</option>
+                  <option value="IPO">IPO</option>
+                  <option value="Debt Financing">Debt Financing</option>
+                  <option value="Restructuring">Restructuring</option>
+                  <option value="Advisory">Advisory</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, color: "#6B7280", display: "block", marginBottom: 4 }}>
+                  Sector (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Technology, Healthcare, etc."
+                  value={sector}
+                  onChange={(e) => setSector(e.target.value)}
                   style={{
                     width: "100%",
                     padding: "0.5rem 0.75rem",
@@ -256,7 +329,7 @@ export default function DealsPage() {
         ))}
       </div>
 
-      {/* Deal Detail Modal (placeholder) */}
+      {/* Deal Detail Modal */}
       {selectedDeal && (
         <div
           style={{
@@ -278,39 +351,130 @@ export default function DealsPage() {
               backgroundColor: "#FFFFFF",
               borderRadius: 12,
               padding: "2rem",
-              maxWidth: 600,
+              maxWidth: 700,
               width: "100%",
               margin: "1rem",
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ fontSize: 20, fontWeight: 600, marginBottom: "1rem", color: "#111827" }}>
-              {selectedDeal.name}
+            {/* Header */}
+            <div style={{ marginBottom: "1.5rem", paddingBottom: "1rem", borderBottom: "2px solid #E5E7EB" }}>
+              <div style={{ fontSize: 24, fontWeight: 700, marginBottom: "0.5rem", color: "#111827" }}>
+                {selectedDeal.name}
+              </div>
+              <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                {selectedDeal.deal_type && (
+                  <span style={{
+                    padding: "4px 12px",
+                    backgroundColor: "#DBEAFE",
+                    color: "#1E40AF",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    borderRadius: 20,
+                  }}>
+                    {selectedDeal.deal_type}
+                  </span>
+                )}
+                {selectedDeal.sector && (
+                  <span style={{
+                    padding: "4px 12px",
+                    backgroundColor: "#FEF3C7",
+                    color: "#92400E",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    borderRadius: 20,
+                  }}>
+                    {selectedDeal.sector}
+                  </span>
+                )}
+                <span style={{
+                  padding: "4px 12px",
+                  backgroundColor: selectedDeal.stage === 'closed' ? "#D1FAE5" : "#FEE2E2",
+                  color: selectedDeal.stage === 'closed' ? "#065F46" : "#991B1B",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  borderRadius: 20,
+                }}>
+                  {selectedDeal.stage.charAt(0).toUpperCase() + selectedDeal.stage.slice(1)}
+                </span>
+              </div>
             </div>
-            <div style={{ fontSize: 14, color: "#6B7280", marginBottom: "0.5rem" }}>
-              Stage: {selectedDeal.stage}
+
+            {/* Deal Metrics */}
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, 1fr)",
+              gap: "1rem",
+              marginBottom: "1.5rem",
+            }}>
+              {selectedDeal.deal_value && (
+                <div style={{
+                  padding: "1rem",
+                  backgroundColor: "#F9FAFB",
+                  borderRadius: 8,
+                  border: "1px solid #E5E7EB",
+                }}>
+                  <div style={{ fontSize: 11, color: "#6B7280", marginBottom: 4, textTransform: "uppercase", fontWeight: 600 }}>
+                    Deal Value
+                  </div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: "#111827" }}>
+                    ${(selectedDeal.deal_value / 1_000_000_000).toFixed(2)}B
+                  </div>
+                </div>
+              )}
+              {selectedDeal.company_ticker && (
+                <div style={{
+                  padding: "1rem",
+                  backgroundColor: "#F9FAFB",
+                  borderRadius: 8,
+                  border: "1px solid #E5E7EB",
+                }}>
+                  <div style={{ fontSize: 11, color: "#6B7280", marginBottom: 4, textTransform: "uppercase", fontWeight: 600 }}>
+                    Company Ticker
+                  </div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: "#111827" }}>
+                    {selectedDeal.company_ticker}
+                  </div>
+                </div>
+              )}
             </div>
-            {selectedDeal.deal_value && (
-              <div style={{ fontSize: 14, color: "#6B7280", marginBottom: "0.5rem" }}>
-                Value: ${selectedDeal.deal_value.toLocaleString()}
+
+            {/* Timeline */}
+            {selectedDeal.created_at && (
+              <div style={{ marginBottom: "1.5rem" }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: "0.5rem" }}>
+                  Timeline
+                </div>
+                <div style={{ fontSize: 13, color: "#6B7280" }}>
+                  Created: {new Date(selectedDeal.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                </div>
+                {selectedDeal.updated_at && (
+                  <div style={{ fontSize: 13, color: "#6B7280" }}>
+                    Last Updated: {new Date(selectedDeal.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </div>
+                )}
               </div>
             )}
-            <button
-              onClick={() => setSelectedDeal(null)}
-              style={{
-                marginTop: "1.5rem",
-                padding: "0.5rem 1rem",
-                backgroundColor: "#C9A86A",
-                color: "#FFFFFF",
-                border: "none",
-                borderRadius: 8,
-                fontWeight: 600,
-                fontSize: 14,
-                cursor: "pointer",
-              }}
-            >
-              Close
-            </button>
+
+            {/* Actions */}
+            <div style={{ display: "flex", gap: "0.75rem" }}>
+              <button
+                onClick={() => setSelectedDeal(null)}
+                style={{
+                  flex: 1,
+                  padding: "0.75rem 1rem",
+                  backgroundColor: "#C9A86A",
+                  color: "#FFFFFF",
+                  border: "none",
+                  borderRadius: 8,
+                  fontWeight: 600,
+                  fontSize: 14,
+                  cursor: "pointer",
+                }}
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

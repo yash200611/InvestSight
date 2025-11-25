@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import * as finnhub from '@/lib/services/finnhub';
+import { getMockIntelligence } from '@/lib/mock/intelligence';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -18,6 +19,12 @@ export async function GET(request: NextRequest) {
 
     if (!symbol) {
       return NextResponse.json({ error: 'Symbol required' }, { status: 400 });
+    }
+
+    // If required API keys are missing, return mock data immediately
+    if (!process.env.FINNHUB_API_KEY || !process.env.OPENAI_API_KEY) {
+      console.warn('Missing Finnhub or OpenAI API key – returning mock intelligence');
+      return NextResponse.json(getMockIntelligence(symbol));
     }
 
     // Fetch all data in parallel from Finnhub only
@@ -60,7 +67,6 @@ Valuation Metrics:
 - ROE: ${((metrics.metric?.returnOnEquityTTM || 0) * 100).toFixed(1)}%
 
 Provide a concise strategic analysis with:
-
 1. **Investment Highlights** (3-4 key strengths)
 2. **Key Risks** (3-4 main concerns)
 3. **Market Opportunities** (2-3 growth opportunities)
@@ -68,7 +74,7 @@ Provide a concise strategic analysis with:
 
 Keep each section to 2-3 sentences. Be specific and actionable.`;
 
-    let aiInsights;
+    let aiInsights: string;
     try {
       const completion = await openai.chat.completions.create({
         model: 'gpt-4',
@@ -76,7 +82,6 @@ Keep each section to 2-3 sentences. Be specific and actionable.`;
         temperature: 0.7,
         max_tokens: 1000,
       });
-
       aiInsights = completion.choices[0].message.content || 'AI insights unavailable';
     } catch (aiError) {
       console.error('OpenAI error:', aiError);
@@ -120,7 +125,7 @@ Keep each section to 2-3 sentences. Be specific and actionable.`;
       performance: {
         roe: metrics.metric?.returnOnEquityTTM || 0,
         roa: metrics.metric?.returnOnAssetsTTM || 0,
-        debtToEquity: metrics.metric?.['long TermDebt/equityAnnual'] || 0,
+        debtToEquity: metrics.metric?.['longTermDebt/equityAnnual'] || 0,
         currentRatio: metrics.metric?.currentRatioAnnual || 0,
       },
       peers: peers.slice(0, 5),
@@ -137,9 +142,7 @@ Keep each section to 2-3 sentences. Be specific and actionable.`;
     return NextResponse.json(response);
   } catch (error: any) {
     console.error('Intelligence fetch error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Failed to fetch company intelligence' },
-      { status: 500 }
-    );
+    const symbol = request.nextUrl.searchParams.get('symbol') || 'UNKNOWN';
+    return NextResponse.json(getMockIntelligence(symbol), { status: 200 });
   }
 }

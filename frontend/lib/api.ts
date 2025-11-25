@@ -78,14 +78,23 @@ export async function listDeals() {
   return apiFetch('/deals/list', { method: 'GET' });
 }
 
-export async function createDeal(payload: { name: string; stage: string; company_ticker?: string; deal_value?: number }) {
+export async function createDeal(payload: {
+  name: string;
+  stage: string;
+  company_ticker?: string;
+  deal_value?: number;
+  deal_type?: string;
+  sector?: string;
+}) {
   return apiFetch('/deals/create', {
     method: 'POST',
     body: JSON.stringify({
       name: payload.name,
-      company: payload.company_ticker,
-      value: payload.deal_value,
       stage: payload.stage,
+      ...(payload.company_ticker ? { company_ticker: payload.company_ticker } : {}),
+      ...(payload.deal_value ? { deal_value: payload.deal_value } : {}),
+      ...(payload.deal_type ? { deal_type: payload.deal_type } : {}),
+      ...(payload.sector ? { sector: payload.sector } : {}),
     }),
   });
 }

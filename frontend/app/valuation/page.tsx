@@ -38,7 +38,7 @@ export default function ValuationPage() {
     setSearchResults([]);
     setLoadingAuto(true);
     setError(null);
-    
+
     try {
       const data = await getCompanyForValuation(selectedTicker);
       // Auto-populate fields with data in millions
@@ -318,14 +318,14 @@ export default function ValuationPage() {
               Implied Enterprise Value Range
             </div>
             <div style={{ fontSize: 36, fontWeight: 700, color: "#111827" }}>
-              ${result.valuation_range.low}M - ${result.valuation_range.high}M
+              ${result.valuation_range?.low || 0}M - ${result.valuation_range?.high || 0}M
             </div>
           </div>
 
           <FootballFieldChart
             ranges={[
-              { label: "Trading Comps", low: result.valuation_range.low, high: result.valuation_range.high, color: "#C9A86A" },
-              { label: "Transaction Comps", low: result.valuation_range.low * 1.1, high: result.valuation_range.high * 1.2, color: "#6B7280" },
+              { label: "Trading Comps", low: result.valuation_range?.low || 0, high: result.valuation_range?.high || 0, color: "#C9A86A" },
+              { label: "Transaction Comps", low: (result.valuation_range?.low || 0) * 1.1, high: (result.valuation_range?.high || 0) * 1.2, color: "#6B7280" },
             ]}
           />
 
