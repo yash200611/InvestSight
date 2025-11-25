@@ -154,7 +154,7 @@ EBITDA: $${((acquirerData.ebitda || 0) / 1_000_000_000).toFixed(1)}B`;
 
     prompt += `\n\nGenerate a professional pitch deck with the following slides. For each slide, provide:
 - title: Short, professional title
-- bullets: 3-5 concise bullet points
+- content: Array of 3-5 concise bullet points or key information
 
 Slides to generate:
 1. Cover Page (Transaction Overview)
@@ -173,7 +173,7 @@ Return ONLY valid JSON array format:
     "slide_id": "1",
     "title": "...",
     "type": "cover",
-    "bullets": ["...", "..."]
+    "content": ["...", "..."]
   },
   ...
 ]`;
@@ -190,7 +190,13 @@ Return ONLY valid JSON array format:
 
       const content = completion.choices[0].message.content || '[]';
       const cleanContent = content.replace(/```json\n?/g, '').replace(/```\n?/g, '');
-      slides = JSON.parse(cleanContent);
+      const parsedSlides = JSON.parse(cleanContent);
+
+      // Ensure content field exists (map bullets to content if needed)
+      slides = parsedSlides.map((slide: any) => ({
+        ...slide,
+        content: slide.content || slide.bullets || []
+      }));
     } catch (err) {
       console.warn('OpenAI generation failed or parsing failed, using fallback:', err);
       slides = generateFallbackSlides(acquirerData, deckType);
