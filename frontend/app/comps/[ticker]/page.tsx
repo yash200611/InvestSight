@@ -14,6 +14,7 @@ export default function CompsTickerPage() {
 
   const [companyData, setCompanyData] = useState<any>(null);
   const [compsResult, setCompsResult] = useState<any>(null);
+  const [activePeers, setActivePeers] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export default function CompsTickerPage() {
 
         const data = await response.json();
         setCompanyData(data);
+        setActivePeers(data.recommendedPeers || []);
 
         console.log(`[COMPS] Auto-loaded ${ticker}: ${data.name}`);
 
@@ -63,9 +65,10 @@ export default function CompsTickerPage() {
     setError(null);
 
     try {
+      const peersToUse = customPeers || activePeers;
       const compsData = await generateComps({
         ticker: ticker,
-        custom_peers: customPeers || companyData?.recommendedPeers || [],
+        custom_peers: peersToUse,
       });
       setCompsResult(compsData);
     } catch (err: any) {
@@ -73,6 +76,17 @@ export default function CompsTickerPage() {
     } finally {
       setGenerating(false);
     }
+  }
+
+  function handleTogglePeer(peer: string) {
+    let newPeers;
+    if (activePeers.includes(peer)) {
+      newPeers = activePeers.filter(p => p !== peer);
+    } else {
+      newPeers = [...activePeers, peer];
+    }
+    setActivePeers(newPeers);
+    handleRegenerateComps(newPeers);
   }
 
   if (loading) {
@@ -175,26 +189,36 @@ export default function CompsTickerPage() {
           padding: "1rem",
           marginBottom: "1.5rem",
         }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: "#0369A1", marginBottom: 6 }}>
-            Recommended Peers:
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#0369A1", marginBottom: 8 }}>
+            Select Peers for Comparison:
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {companyData.recommendedPeers.map((peer: string) => (
-              <span
-                key={peer}
-                style={{
-                  padding: "4px 10px",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  backgroundColor: "#FFFFFF",
-                  color: "#0369A1",
-                  border: "1px solid #BAE6FD",
-                  borderRadius: 4,
-                }}
-              >
-                {peer}
-              </span>
-            ))}
+            {companyData.recommendedPeers.map((peer: string) => {
+              const isActive = activePeers.includes(peer);
+              return (
+                <button
+                  key={peer}
+                  onClick={() => handleTogglePeer(peer)}
+                  style={{
+                    padding: "6px 12px",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    backgroundColor: isActive ? "#0284C7" : "#FFFFFF",
+                    color: isActive ? "#FFFFFF" : "#0369A1",
+                    border: isActive ? "1px solid #0284C7" : "1px solid #BAE6FD",
+                    borderRadius: 20,
+                    cursor: "pointer",
+                    transition: "all 0.2s",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  {peer}
+                  {isActive && <span>✓</span>}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

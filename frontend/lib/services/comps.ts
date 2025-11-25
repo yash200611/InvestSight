@@ -2,7 +2,7 @@
 // Business logic for comparable company analysis
 
 import * as finnhub from './finnhub';
-import * as fmp from './fmp';
+
 
 export interface CompanyData {
   symbol: string;
@@ -32,29 +32,46 @@ export interface CompsResult {
 /**
  * Extract company data from FMP and Finnhub
  */
+/**
+ * Extract company data from Finnhub
+ */
 async function extractCompanyData(symbol: string): Promise<CompanyData> {
   try {
     // Fetch data in parallel
-    const [profile, incomeStatements, keyMetrics] = await Promise.all([
+    const [profile, metrics] = await Promise.all([
       finnhub.getProfile(symbol),
-      fmp.getIncomeStatements(symbol, 1),
-      fmp.getKeyMetrics(symbol, 1),
+      finnhub.getBasicFinancials(symbol),
     ]);
 
-    const income = incomeStatements[0];
-    const metrics = keyMetrics[0];
+    const metric = metrics.metric || {};
 
     // Extract financials
-    const revenue = income?.revenue || 0;
-    const ebitda = income?.ebitda || 0;
-    const marketCap = metrics?.marketCap || profile.marketCapitalization * 1_000_000 || 0;
-    const enterpriseValue = metrics?.enterpriseValue || 0;
+    const marketCap = (profile.marketCapitalization || 0) * 1_000_000;
+    const sharesOutstanding = (profile.shareOutstanding || 0) * 1_000_000;
 
-    // Calculate multiples
-    const evRevenue = revenue > 0 ? enterpriseValue / revenue : 0;
-    const evEbitda = ebitda > 0 ? enterpriseValue / ebitda : 0;
-    const peRatio = metrics?.peRatio || 0;
-    const ebitdaMargin = revenue > 0 ? (ebitda / revenue) * 100 : 0;
+    // EBITDA
+    const ebitdaPerShare = metric.ebitdPerShareTTM || metric.ebitdPerShareAnnual || 0;
+    const ebitda = ebitdaPerShare * sharesOutstanding;
+
+    // Revenue
+    const operatingMargin = (metric.operatingMarginTTM || metric.operatingMarginAnnual || 0) / 100;
+    let revenue = 0;
+    if (operatingMargin > 0 && ebitda > 0) {
+      revenue = ebitda / operatingMargin;
+    } else {
+      const psRatio = metric.psTTM || metric.psAnnual || 0;
+      if (psRatio > 0) revenue = marketCap / psRatio;
+    }
+
+    // Enterprise Value
+    const totalDebt = (metric.totalDebtToEquityAnnual || 0) / 100 * marketCap;
+    const enterpriseValue = marketCap + totalDebt;
+
+    // Multiples (use Finnhub provided or calculate)
+    const evRevenue = metric.evRevenueTTM || (revenue > 0 ? enterpriseValue / revenue : 0);
+    const evEbitda = metric.evEbitdaTTM || (ebitda > 0 ? enterpriseValue / ebitda : 0);
+    const peRatio = metric.peTTM || metric.peAnnual || 0;
+    const ebitdaMargin = operatingMargin * 100;
 
     return {
       symbol,
