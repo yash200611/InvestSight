@@ -22,22 +22,22 @@ export default function CompsTickerPage() {
   useEffect(() => {
     async function fetchAndGenerateComps() {
       if (!ticker) return;
-      
+
       setLoading(true);
       setError(null);
-      
+
       try {
         // Fetch company data
         const response = await fetch(`/api/company/${ticker}`);
         if (!response.ok) {
           throw new Error('No financial data available for this ticker.');
         }
-        
+
         const data = await response.json();
         setCompanyData(data);
-        
+
         console.log(`[COMPS] Auto-loaded ${ticker}: ${data.name}`);
-        
+
         // Auto-generate comps with recommended peers
         setGenerating(true);
         const compsData = await generateComps({
@@ -45,7 +45,7 @@ export default function CompsTickerPage() {
           custom_peers: data.recommendedPeers || [],
         });
         setCompsResult(compsData);
-        
+
         console.log(`[COMPS] Generated comps for ${ticker}`);
       } catch (err: any) {
         setError(err.message || 'Failed to load company data.');
@@ -54,14 +54,14 @@ export default function CompsTickerPage() {
         setGenerating(false);
       }
     }
-    
+
     fetchAndGenerateComps();
   }, [ticker]);
 
   async function handleRegenerateComps(customPeers?: string[]) {
     setGenerating(true);
     setError(null);
-    
+
     try {
       const compsData = await generateComps({
         ticker: ticker,
@@ -159,6 +159,8 @@ export default function CompsTickerPage() {
               revenue: companyData.revenue * 1_000_000,
               ebitda: companyData.ebitda * 1_000_000,
               enterpriseValue: companyData.enterpriseValue * 1_000_000,
+              netIncome: companyData.netIncome * 1_000_000,
+              growth: companyData.growth,
             }}
           />
         </div>
@@ -214,7 +216,7 @@ export default function CompsTickerPage() {
         <>
           <CompsSummary summary={compsResult.summary || null} />
           <CompsTable peers={compsResult.peers || []} />
-          
+
           <div style={{ marginTop: "1.5rem", textAlign: "center" }}>
             <button
               onClick={() => handleRegenerateComps()}

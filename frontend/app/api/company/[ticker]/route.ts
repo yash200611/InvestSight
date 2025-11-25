@@ -23,6 +23,7 @@ interface CompanyData {
   enterpriseValue: number;
   revenue: number;
   ebitda: number;
+  netIncome: number;
   evToEbitda: number;
   evToRevenue: number;
   growth: number;
@@ -49,7 +50,7 @@ const INDUSTRY_PEERS: Record<string, string[]> = {
 function getRecommendedPeers(industry: string, sector: string, ticker: string): string[] {
   // Try exact industry match first
   let peers = INDUSTRY_PEERS[industry] || INDUSTRY_PEERS[sector] || [];
-  
+
   // Fallback to sector-based peers
   if (peers.length === 0) {
     // Find any industry containing key words
@@ -61,12 +62,12 @@ function getRecommendedPeers(industry: string, sector: string, ticker: string): 
       }
     }
   }
-  
+
   // Default peers if nothing matches
   if (peers.length === 0) {
     peers = ['MSFT', 'GOOGL', 'AMZN', 'META'];
   }
-  
+
   // Remove the ticker itself from peers
   return peers.filter(p => p !== ticker).slice(0, 5);
 }
@@ -108,77 +109,66 @@ export async function GET(
     const quoteRes = await fetch(
       `https://finnhub.io/api/v1/quote?symbol=${ticker}&token=${finnhubKey}`
     );
-    
+
     // Initialize variables
     let revenue = 0;
     let ebitda = 0;
+    let netIncome = 0;
     let marketCap = profile.marketCapitalization || 0;
-    let enterpriseValue = marketCap; // Use market cap as proxy for EV
-    let growth = 5; // Default 5% growth
-    let evToEbitda = 12; // Default multiple
-    let evToRevenue = 3; // Default multiple
+    let enterpriseValue = marketCap;
+    let growth = 0;
+    let evToEbitda = 0;
+    let evToRevenue = 0;
 
     // Try to get financials from Finnhub's basic financials endpoint
     try {
       const metricsRes = await fetch(
         `https://finnhub.io/api/v1/stock/metric?symbol=${ticker}&metric=all&token=${finnhubKey}`
       );
-      
+
       if (metricsRes.ok) {
         const metricsData = await metricsRes.json();
-        const series = metricsData.series?.annual || {};
         const metric = metricsData.metric || {};
-        
-        // Get EV from series (most recent value in millions)
-        const evSeries = series.ev || [];
-        const evValue = evSeries.length > 0 ? evSeries[evSeries.length - 1]?.v || 0 : 0;
-        
-        // Get EV/Revenue multiple from series
-        const evRevenueSeries = series.evRevenue || [];
-        const evRevenueMultiple = evRevenueSeries.length > 0 ? evRevenueSeries[evRevenueSeries.length - 1]?.v || 0 : 0;
-        
-        // Get EV/EBITDA multiple from series
-        const evEbitdaSeries = series.evEbitda || [];
-        const evEbitdaMultiple = evEbitdaSeries.length > 0 ? evEbitdaSeries[evEbitdaSeries.length - 1]?.v || 0 : 0;
-        
-        // Calculate Revenue and EBITDA from multiples (reverse calculation)
-        if (evValue > 0) {
-          enterpriseValue = evValue; // Already in millions
-          
-          if (evRevenueMultiple > 0) {
-            revenue = (evValue / evRevenueMultiple) * 1_000_000; // Convert to actual value
-            evToRevenue = evRevenueMultiple;
-          }
-          
-          if (evEbitdaMultiple > 0) {
-            ebitda = (evValue / evEbitdaMultiple) * 1_000_000; // Convert to actual value
-            evToEbitda = evEbitdaMultiple;
+
+        // 1. Calculate Financials from Per-Share Data (More reliable)
+        const sharesOutstanding = profile.shareOutstanding || 0; // In millions
+
+        // Net Income = EPS * Shares
+        const eps = metric.epsAnnual || metric.epsTTM || 0;
+        netIncome = eps * sharesOutstanding; // Result in millions
+
+        // EBITDA = EBITDA/Share * Shares
+        const ebitdaPerShare = metric.ebitdPerShareTTM || metric.ebitdPerShareAnnual || 0;
+        ebitda = ebitdaPerShare * sharesOutstanding; // Result in millions
+
+        // Revenue = EBITDA / Margin (if available) or Market Cap * Ratio
+        const operatingMargin = (metric.operatingMarginTTM || metric.operatingMarginAnnual || 0) / 100;
+        if (operatingMargin > 0 && ebitda > 0) {
+          revenue = ebitda / operatingMargin;
+        } else {
+          // Fallback: Revenue = Market Cap / P/S Ratio
+          const psRatio = metric.psTTM || metric.psAnnual || 0;
+          if (psRatio > 0) {
+            revenue = marketCap / psRatio;
           }
         }
-        
-        // If still no data, use market cap estimates
-        if (revenue === 0 && marketCap > 0) {
-          // Estimate: typical tech company has EV/Revenue of 3-5x
-          revenue = (marketCap * 1_000_000) / 3;
-          evToRevenue = 3;
-        }
-        
-        if (ebitda === 0 && revenue > 0) {
-          // Estimate: typical EBITDA margin is 20-30%
-          ebitda = revenue * 0.25;
-          evToEbitda = (marketCap * 1_000_000) / ebitda;
-        }
-        
-        // Growth
-        growth = (metric.revenueGrowthTTMYoy || metric.revenueGrowth5Y || 0.05) * 100;
+
+        // 2. Enterprise Value
+        // Finnhub often provides 'currentEv/freeCashFlowTTM' but not raw EV directly in free tier sometimes
+        // We can estimate EV = Market Cap + Debt - Cash
+        const totalDebt = (metric.totalDebtToEquityAnnual || 0) / 100 * marketCap; // Rough estimate
+        enterpriseValue = marketCap + totalDebt; // Ignoring cash for simple estimate if not available
+
+        // 3. Multiples
+        evToEbitda = metric.evEbitdaTTM || metric.evEbitdaAnnual || 0;
+        evToRevenue = metric.evRevenueTTM || metric.evRevenueAnnual || 0;
+
+        // 4. Growth
+        growth = metric.revenueGrowthTTMYoy || metric.revenueGrowth5Y || 0;
       }
     } catch (err) {
       console.log('[COMPANY API] Metrics fetch failed, using defaults');
     }
-
-    // Convert to millions for display
-    const revenueInMillions = revenue / 1_000_000;
-    const ebitdaInMillions = ebitda / 1_000_000;
 
     // Get recommended peers
     const recommendedPeers = getRecommendedPeers(
@@ -193,19 +183,20 @@ export async function GET(
       exchange: profile.exchange || 'US',
       sector: profile.finnhubIndustry || 'Technology',
       industry: profile.finnhubIndustry || 'Technology',
-      marketCap: marketCap, // Already in millions
+      marketCap: marketCap, // In millions
       enterpriseValue: enterpriseValue, // In millions
-      revenue: revenueInMillions,
-      ebitda: ebitdaInMillions,
-      evToEbitda: evToEbitda || 12, // Default multiple
-      evToRevenue: evToRevenue || 3, // Default multiple
-      growth: growth * 100, // Convert to percentage
+      revenue: revenue, // In millions
+      ebitda: ebitda, // In millions
+      netIncome: netIncome, // In millions
+      evToEbitda: evToEbitda || 12,
+      evToRevenue: evToRevenue || 3,
+      growth: growth, // Percentage
       description: profile.weburl || `${profile.name} is a ${profile.finnhubIndustry} company.`,
       recommendedPeers: recommendedPeers,
     };
 
     console.log(`[COMPANY API] Successfully fetched ${ticker}: ${companyData.name}`);
-    console.log(`[COMPANY API] Revenue: $${revenueInMillions.toFixed(1)}M, EBITDA: $${ebitdaInMillions.toFixed(1)}M`);
+    console.log(`[COMPANY API] Revenue: $${companyData.revenue.toFixed(1)}M, EBITDA: $${companyData.ebitda.toFixed(1)}M`);
 
     return NextResponse.json(companyData);
 

@@ -10,6 +10,7 @@ interface CompanySnapshot {
   revenue?: number | null;
   ebitda?: number | null;
   netIncome?: number | null;
+  growth?: number | null;
   metrics?: {
     revenue?: number;
     ebitda?: number;
@@ -38,6 +39,11 @@ export default function CompanySnapshotCard({ company }: { company: CompanySnaps
     if (num >= 1_000_000_000) return `$${(num / 1_000_000_000).toFixed(1)}B`;
     if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(1)}M`;
     return `$${num.toLocaleString()}`;
+  };
+
+  const formatPercent = (num: number | undefined | null) => {
+    if (num == null) return "—";
+    return `${num.toFixed(1)}%`;
   };
 
   return (
@@ -75,7 +81,7 @@ export default function CompanySnapshotCard({ company }: { company: CompanySnaps
         <MetricItem label="Revenue" value={formatNumber(company.revenue || company.metrics?.revenue)} />
         <MetricItem label="EBITDA" value={formatNumber(company.ebitda || company.metrics?.ebitda)} />
         <MetricItem label="Net Income" value={formatNumber(company.netIncome || company.metrics?.net_income)} />
-        <MetricItem label="Growth %" value="—" />
+        <MetricItem label="Growth %" value={formatPercent(company.growth)} />
       </div>
     </div>
   );
