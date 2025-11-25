@@ -1,79 +1,155 @@
-# InvestSight
+# 🎯 InvestSight
 
-**Goldman Sachs-Grade Investment Banking Platform**
+**AI-Powered Deal Execution Platform for Investment Banking**
 
-AI-powered deal execution platform for investment banking professionals.
+InvestSight is a professional-grade, full-stack investment banking platform that streamlines the entire M&A workflow—from deal sourcing and comparable company analysis to pitch deck generation and valuation modeling. Built with modern technologies and designed for Goldman Sachs-level standards.
 
----
-
-## 🎯 Features
-
-- **Comps Analysis** - Automated comparable company analysis with AI-suggested peers
-- **Valuation Engine** - DCF and multiples-based valuation with sensitivity analysis
-- **Deal Pipeline** - Kanban-style deal tracking with stage management
-- **Pitch Deck Generator** - AI-powered pitch deck creation with GPT-4
-- **Company Intelligence** - Comprehensive company insights with real-time data
+![InvestSight Banner](https://img.shields.io/badge/Investment%20Banking-AI%20Powered-blue?style=for-the-badge)
+![Next.js](https://img.shields.io/badge/Next.js-14-black?style=for-the-badge&logo=next.js)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)
+![Node.js](https://img.shields.io/badge/Node.js-20-green?style=for-the-badge&logo=node.js)
 
 ---
 
-## 🏗️ Tech Stack
+## 📋 Table of Contents
 
-**Frontend:**
-- Next.js 14 (App Router)
-- React 18
-- TypeScript
-- Tailwind CSS + shadcn/ui
-- Lucide React (icons)
-
-**Backend APIs:**
-- Finnhub (real-time market data, company profiles)
-- Financial Modeling Prep (detailed financials, ratios)
-- OpenAI GPT-4 (AI-powered insights and content generation)
-- Supabase (database, authentication, file storage)
+- [Features](#-features)
+- [Tech Stack](#-tech-stack)
+- [Getting Started](#-getting-started)
+- [Project Structure](#-project-structure)
+- [API Documentation](#-api-documentation)
+- [Configuration](#-configuration)
+- [Development](#-development)
+- [Deployment](#-deployment)
+- [License](#-license)
 
 ---
 
-## 🚀 Quick Start
+## ✨ Features
 
-### 1. Install Dependencies
+### 🔍 **Intelligence Module**
+- **Company Strategic Snapshots**: AI-generated investment highlights, risks, and market opportunities
+- **Real-time Market Data**: Live quotes, financial metrics, and news from Finnhub API
+- **Peer Analysis**: Automatic identification of comparable companies
+- **Graceful Fallback**: Mock data support for offline/demo mode
 
-```bash
-cd frontend
-npm install
-```
+### 📊 **Comps Analysis**
+- **Interactive Peer Selection**: Click to toggle recommended peers in/out of analysis
+- **Dynamic Metrics**: Real-time calculation of Median EV/EBITDA, P/E, EV/Revenue
+- **Mean & Median Statistics**: Automated summary rows with proper null handling
+- **Company Snapshot Cards**: Professional display of key financials
 
-### 2. Environment Variables
+### 💰 **Valuation Tools**
+- **Football Field Charts**: Visual valuation range comparison
+- **Sensitivity Tables**: Multi-dimensional valuation scenarios
+- **Implied Price Calculation**: Equity value and per-share pricing
+- **Auto-populate**: Fetch company data automatically by ticker
 
-Create `.env.local` in `/frontend`:
+### 🎯 **Deal Pipeline**
+- **Kanban Board**: 5-stage pipeline (Sourcing → Pitch → Mandate → Execution → Closed)
+- **Professional Deal Cards**: Deal type, sector, value, and timeline tracking
+- **In-memory Persistence**: Session-based deal storage (Supabase-ready)
+- **Create Deal Modal**: Comprehensive form with validation
 
-```bash
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=https://vbrnnspaadryomweqguo.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_KEY=your_service_key
+### 📑 **Pitch Deck Generation**
+- **AI-Powered Slides**: OpenAI GPT-4 generates M&A-specific content
+- **Slide Editor**: Edit slide titles and bullet points inline
+- **Export Functionality**: Download decks (future: PPTX export)
+- **Deal-Specific**: Supports acquirer/target scenarios
 
-# External APIs
-FMP_API_KEY=your_fmp_key
-FINNHUB_API_KEY=your_finnhub_key
-OPENAI_API_KEY=your_openai_key
-```
+### 🎨 **Professional UI/UX**
+- **Design System**: CSS variables for consistent theming (navy + gold palette)
+- **Responsive Layout**: Sidebar navigation with topbar
+- **Error Handling**: Graceful degradation and user-friendly error messages
+- **Loading States**: Skeleton loaders and progress indicators
 
-### 3. Database Setup
+---
 
-Run the Supabase schema:
+## 🛠️ Tech Stack
 
-```bash
-# In Supabase SQL Editor, run:
-supabase_schema.sql
-```
+### **Frontend**
+- **Framework**: [Next.js 14](https://nextjs.org/) (App Router)
+- **Language**: TypeScript
+- **Styling**: Vanilla CSS with design tokens
+- **State Management**: React hooks + in-memory stores
+- **Data Fetching**: Native `fetch` with custom API client
 
-### 4. Start Development Server
+### **Backend (Future)**
+- **Runtime**: Node.js 20
+- **Framework**: NestJS (modular architecture)
+- **Database**: Supabase (PostgreSQL)
+- **Authentication**: Supabase Auth (demo mode supported)
 
-```bash
-npm run dev
-```
+### **External APIs**
+- **Market Data**: [Finnhub Stock API](https://finnhub.io/)
+- **AI Insights**: [OpenAI GPT-4](https://openai.com/)
+- **Database**: [Supabase](https://supabase.com/) (optional)
 
-Visit **http://localhost:3000**
+### **Development Tools**
+- **Package Manager**: npm
+- **Linting**: ESLint
+- **Type Checking**: TypeScript strict mode
+- **Version Control**: Git + GitHub
+
+---
+
+## 🚀 Getting Started
+
+### **Prerequisites**
+- Node.js 20+ and npm
+- API Keys (optional for core features):
+  - Finnhub API Key (free tier: [finnhub.io](https://finnhub.io/))
+  - OpenAI API Key ([platform.openai.com](https://platform.openai.com/))
+  - Supabase Project (optional: [supabase.com](https://supabase.com/))
+
+### **Installation**
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/yash200611/InvestSight.git
+   cd InvestSight
+   ```
+
+2. **Install dependencies**
+   ```bash
+   # Frontend
+   cd frontend
+   npm install
+
+   # Backend (optional)
+   cd ../backend
+   npm install
+   ```
+
+3. **Configure environment variables**
+
+   Create `frontend/.env.local`:
+   ```env
+   # Optional - API keys (app works without them using mock data)
+   FINNHUB_API_KEY=your_finnhub_key_here
+   OPENAI_API_KEY=your_openai_key_here
+   
+   # Optional - Supabase (not required for core features)
+   NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+   SUPABASE_SERVICE_KEY=your_supabase_service_key
+   ```
+
+   **Note**: The app includes intelligent fallbacks:
+   - **No Finnhub key?** → Uses mock company data
+   - **No OpenAI key?** → Returns placeholder insights
+   - **No Supabase?** → In-memory storage for deals
+
+4. **Run the development server**
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+
+5. **Open your browser**
+   ```
+   http://localhost:3000
+   ```
 
 ---
 
@@ -83,234 +159,324 @@ Visit **http://localhost:3000**
 InvestSight/
 ├── frontend/
 │   ├── app/
-│   │   ├── dashboard/          # Dashboard with stats
-│   │   ├── comps/              # Comps analysis
-│   │   ├── valuation/          # Valuation engine
-│   │   ├── deals/              # Deal pipeline
-│   │   ├── pitch/              # Pitch deck generator
-│   │   ├── intelligence/       # Company intelligence
-│   │   └── api/                # Next.js API routes
-│   ├── components/             # React components
+│   │   ├── api/                    # Next.js API routes
+│   │   │   ├── intelligence/       # Company intelligence endpoint
+│   │   │   ├── comps/              # Comparable company analysis
+│   │   │   ├── valuation/          # Valuation calculator
+│   │   │   ├── deals/              # Deal CRUD operations
+│   │   │   └── pitchdeck/          # Pitch deck generation
+│   │   ├── comps/                  # Comps analysis page
+│   │   ├── deals/                  # Deal pipeline page
+│   │   ├── intelligence/           # Intelligence page
+│   │   ├── pitch/                  # Pitch deck page
+│   │   ├── valuation/              # Valuation page
+│   │   ├── layout.tsx              # Root layout
+│   │   └── globals.css             # Global styles
+│   ├── components/
+│   │   ├── comps/                  # Comps components
+│   │   ├── deals/                  # Deal pipeline components
+│   │   ├── pitch/                  # Pitch deck components
+│   │   ├── shell/                  # Sidebar, Topbar
+│   │   └── valuation/              # Valuation charts
 │   ├── lib/
-│   │   ├── api.ts             # Frontend API client
-│   │   ├── supabase.ts        # Supabase client
-│   │   └── services/          # Business logic
-│   └── ...
-├── supabase_schema.sql        # Database schema
+│   │   ├── api.ts                  # API client functions
+│   │   ├── services/               # External API services
+│   │   ├── stores/                 # In-memory data stores
+│   │   └── mock/                   # Mock data providers
+│   ├── styles/
+│   │   └── design-tokens.css       # CSS variables
+│   └── package.json
+├── backend/                        # NestJS backend (optional)
+│   ├── src/
+│   │   └── modules/
+│   │       ├── companies/
+│   │       ├── pitch/
+│   │       └── auth/
+│   └── package.json
 └── README.md
 ```
 
 ---
 
-## 🎨 UI Components
+## 📡 API Documentation
 
-### Dashboard (`/dashboard`)
-- Real-time deal statistics
-- Quick action buttons
-- Pipeline overview
-- Trend indicators
+### **Core Endpoints**
 
-### Comps Page (`/comps`)
-- Auto-search with dropdown
-- Company snapshot card
-- Peer selection
-- Multiples table
-- Summary statistics
+#### **GET /api/intelligence?symbol={TICKER}**
+Returns comprehensive company intelligence with AI insights.
 
-### Valuation Page (`/valuation`)
-- Auto-populate from ticker
-- Revenue/EBITDA inputs
-- Multiple selection
-- Sensitivity table
-- Football field chart
-
-### Deals Page (`/deals`)
-- Kanban board (5 stages)
-- Drag-and-drop cards
-- Create deal modal
-- Deal detail view
-
-### Pitch Deck (`/pitch`)
-- AI-powered generation
-- Slide editor
-- Export to PowerPoint
-- Multiple deck types
-
----
-
-## 🔌 API Routes
-
-### Company Search
-```bash
-GET /api/search?q=AAPL
+**Response:**
+```json
+{
+  "profile": { "name": "Apple Inc.", "ticker": "AAPL", "sector": "Technology" },
+  "quote": { "current": 185.92, "change": 2.15, "changePercent": 1.17 },
+  "financials": { "latest": { "revenue": 383000000000, "ebitda": 120000000000 } },
+  "valuation": { "peRatio": 29.5, "evToEbitda": 22.3 },
+  "peers": ["MSFT", "GOOGL", "META"],
+  "news": [...],
+  "aiInsights": "Investment highlights..."
+}
 ```
 
-### Company Details (Comps)
-```bash
-GET /api/comps/AAPL
+#### **POST /api/comps/run**
+Generates comparable company analysis.
+
+**Request:**
+```json
+{
+  "symbol": "AAPL",
+  "peers": ["MSFT", "GOOGL"]  // optional custom peers
+}
 ```
 
-### Run Comps Analysis
-```bash
-POST /api/comps/run
-Body: { symbol: "AAPL", peers: ["MSFT", "GOOGL"] }
+**Response:**
+```json
+{
+  "target": { "symbol": "AAPL", "name": "Apple Inc.", ... },
+  "peers": [...],
+  "multiplesTable": [...],
+  "summary": {
+    "medianEvEbitda": 15.2,
+    "medianPE": 25.3,
+    "medianEvRevenue": 4.1
+  }
+}
 ```
 
-### Valuation Auto-Fetch
-```bash
-GET /api/valuation/AAPL
+#### **POST /api/valuation/run**
+Calculates implied enterprise value and equity value.
+
+**Request:**
+```json
+{
+  "revenue": 50000,        // in millions
+  "ebitda": 12000,
+  "evEbitdaMultiple": 12.5,
+  "evRevenueMultiple": 3.2
+}
 ```
 
-### Run Valuation
-```bash
-POST /api/valuation/run
-Body: { revenue, ebitda, evEbitdaMultiple, evRevenueMultiple }
+**Response:**
+```json
+{
+  "valuationLow": 120000,
+  "valuationMid": 150000,
+  "valuationHigh": 160000,
+  "valuation_range": { "low": 120000, "high": 160000 },
+  "sensitivityTable": [...],
+  "footballField": [...]
+}
 ```
 
-### Deals CRUD
-```bash
-GET /api/deals/list
-POST /api/deals/create
-POST /api/deals/update-stage
+#### **GET /api/deals/list**
+Returns all deals from in-memory store.
+
+**Response:**
+```json
+[
+  {
+    "id": "1",
+    "name": "Project Atlas - Tech Unicorn IPO",
+    "stage": "mandate",
+    "deal_value": 15000000000,
+    "deal_type": "IPO",
+    "sector": "Technology",
+    "created_at": "2024-01-15T10:00:00Z"
+  }
+]
 ```
 
-### Generate Pitch Deck
-```bash
-POST /api/pitchdeck/generate
-Body: { symbol: "AAPL", deckType: "M&A" }
-```
+#### **POST /api/deals/create**
+Creates a new deal.
 
-### Company Intelligence
-```bash
-GET /api/intelligence?symbol=AAPL
-```
-
----
-
-## 🧪 Testing
-
-### Test API Endpoints
-
-```bash
-# Search
-curl "http://localhost:3000/api/search?q=AAPL"
-
-# Company details
-curl "http://localhost:3000/api/comps/AAPL"
-
-# Valuation
-curl -X POST http://localhost:3000/api/valuation/run \
-  -H "Content-Type: application/json" \
-  -d '{"revenue":100000000000,"ebitda":25000000000,"evEbitdaMultiple":12,"evRevenueMultiple":3}'
-
-# Deals
-curl "http://localhost:3000/api/deals/list"
-```
-
-### Test UI
-
-1. **Dashboard**: Navigate to `/dashboard` - should show stats and quick actions
-2. **Comps**: Type "AAPL" in search, select from dropdown, click "Generate Comps"
-3. **Valuation**: Search "AAPL", fields auto-populate, click "Run Valuation"
-4. **Deals**: Create new deal, drag between stages
-5. **Pitch**: Generate deck for any ticker
-
----
-
-## 🎨 Design System
-
-### Colors
-
-- **Midnight Navy**: `#0A1128` (sidebar background)
-- **GS Gold**: `#C9A86A` (primary actions, highlights)
-- **Slate Gray**: `#6B7280` (secondary text)
-- **Light Gray**: `#F9FAFB` (background)
-- **Success**: `#10B981` (positive metrics)
-- **Error**: `#EF4444` (negative metrics)
-
-### Typography
-
-- **Font**: System UI (Inter, SF Pro, Segoe UI)
-- **Headings**: 700 weight
-- **Body**: 400-500 weight
-- **Labels**: 11-13px, uppercase
-
-### Spacing
-
-- **Card padding**: 1.5rem
-- **Gap**: 1-1.5rem
-- **Border radius**: 8-12px
-
----
-
-## 📊 Data Flow
-
-### Comps Workflow
-```
-User → Search "AAPL" → /api/search
-     → Select → /api/comps/AAPL
-     → Generate → /api/comps/run → Display table
-```
-
-### Valuation Workflow
-```
-User → Search "AAPL" → /api/valuation/AAPL → Auto-populate fields
-     → Run Valuation → /api/valuation/run → Display results
-```
-
-### Deals Workflow
-```
-User → Load page → /api/deals/list → Display Kanban
-     → Create deal → /api/deals/create → Update UI
-     → Drag card → /api/deals/update-stage → Update UI
+**Request:**
+```json
+{
+  "name": "Project Zeus - AI Startup Acquisition",
+  "stage": "sourcing",
+  "deal_value": 5000000000,
+  "company_ticker": "ZEUS",
+  "deal_type": "M&A",
+  "sector": "Technology"
+}
 ```
 
 ---
 
-## 🔐 Security
+## ⚙️ Configuration
 
-- API keys stored server-side only (never exposed to browser)
-- Supabase RLS (Row Level Security) enabled
-- Authentication via Supabase Auth
-- CORS configured for production domains
+### **API Keys Setup**
+
+1. **Finnhub (Free Tier)**
+   - Sign up at [finnhub.io](https://finnhub.io/)
+   - Get your API key from the dashboard
+   - Add to `.env.local` as `FINNHUB_API_KEY`
+   - **Rate Limit**: 60 calls/minute
+
+2. **OpenAI (Paid)**
+   - Create account at [platform.openai.com](https://platform.openai.com/)
+   - Generate API key from API keys section
+   - Add to `.env.local` as `OPENAI_API_KEY`
+   - **Model Used**: GPT-4 (for pitch decks and intelligence)
+
+3. **Supabase (Optional)**
+   - Create project at [supabase.com](https://supabase.com/)
+   - Get URL and keys from project settings
+   - Add all three keys to `.env.local`
+   - **Used For**: Deal persistence (future: user auth)
+
+### **Running Without API Keys**
+
+The app is designed to work fully without ANY API keys:
+- **Intelligence**: Returns mock company data
+- **Comps**: Uses Finnhub free tier or mock peers
+- **Valuation**: Works entirely client-side (no API needed)
+- **Deals**: Uses in-memory storage (persists during session)
+- **Pitch**: Returns sample slides
+
+---
+
+## 🔧 Development
+
+### **Available Scripts**
+
+```bash
+# Frontend
+npm run dev          # Start development server (port 3000)
+npm run build        # Build for production
+npm run start        # Start production server
+npm run lint         # Run ESLint
+
+# Backend (optional)
+npm run dev          # Start NestJS dev server (port 4000)
+npm run build        # Build backend
+npm run start:prod   # Start production server
+```
+
+### **Code Quality**
+
+- **TypeScript Strict Mode**: Enabled for type safety
+- **ESLint**: Configured with Next.js recommended rules
+- **Null Safety**: Optional chaining (`?.`) used throughout
+- **Error Boundaries**: Graceful fallbacks for API failures
+
+### **Development Tips**
+
+1. **Clear Next.js Cache**
+   ```bash
+   rm -rf .next && npm run dev
+   ```
+
+2. **Check API Routes**
+   - API routes log to terminal console
+   - Use browser DevTools Network tab
+   - Check `console.log` statements in API routes
+
+3. **Mock Data Testing**
+   - Temporarily remove API keys from `.env.local`
+   - Verify all pages still render correctly
+   - Check fallback UI states
 
 ---
 
 ## 🚀 Deployment
 
-### Vercel (Recommended)
+### **Vercel (Recommended)**
 
-```bash
-# Install Vercel CLI
-npm i -g vercel
+1. Push code to GitHub
+2. Import project in [Vercel Dashboard](https://vercel.com/)
+3. Add environment variables in Vercel project settings
+4. Deploy
 
-# Deploy
-cd frontend
-vercel
+### **Environment Variables for Production**
+
+```env
+FINNHUB_API_KEY=xxxxx
+OPENAI_API_KEY=xxxxx
+NEXT_PUBLIC_SUPABASE_URL=https://xxxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=xxxxx
+SUPABASE_SERVICE_KEY=xxxxx
+NODE_ENV=production
 ```
 
-### Environment Variables
+### **Build Optimization**
 
-Set in Vercel dashboard:
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_KEY`
-- `FMP_API_KEY`
-- `FINNHUB_API_KEY`
-- `OPENAI_API_KEY`
+- Next.js automatic code splitting
+- Image optimization enabled
+- CSS minification in production
+- TypeScript type checking pre-build
 
 ---
 
-## 📝 License
+## 📊 Features Roadmap
 
-Proprietary - All Rights Reserved
+### ✅ **Completed**
+- [x] Company Intelligence with AI insights
+- [x] Interactive Comps Analysis
+- [x] Valuation Calculator with Football Field
+- [x] Deal Pipeline Kanban Board
+- [x] Pitch Deck Generation
+- [x] Mock data fallbacks
+- [x] Professional UI/UX
+
+### 🚧 **In Progress**
+- [ ] Drag-and-drop deal cards between stages
+- [ ] Export pitch decks to PPTX
+- [ ] Historical financial data charts
+- [ ] User authentication with Supabase
+- [ ] Deal notes and file uploads
+
+### 🔮 **Planned**
+- [ ] AI-powered deal matching
+- [ ] Real-time collaboration
+- [ ] Mobile app (React Native)
+- [ ] Integration with Bloomberg Terminal
+- [ ] Advanced DCF modeling
+- [ ] Email notifications for deal updates
 
 ---
 
-## 👥 Support
+## 🤝 Contributing
 
-For issues or questions, contact the development team.
+Contributions are welcome! Please follow these steps:
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
 
 ---
 
-**Built with ❤️ for Investment Banking Professionals**
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+---
+
+## 🙏 Acknowledgments
+
+- **Finnhub** for providing comprehensive market data API
+- **OpenAI** for GPT-4 AI capabilities
+- **Next.js** team for the amazing framework
+- **Supabase** for backend infrastructure
+- **Goldman Sachs** for design inspiration
+
+---
+
+## 📧 Contact
+
+**Project Maintainer**: Yash  
+**GitHub**: [@yash200611](https://github.com/yash200611)  
+**Repository**: [InvestSight](https://github.com/yash200611/InvestSight)
+
+---
+
+<div align="center">
+  <p>Built with ❤️ for Investment Bankers</p>
+  <p>
+    <a href="https://github.com/yash200611/InvestSight/issues">Report Bug</a>
+    ·
+    <a href="https://github.com/yash200611/InvestSight/issues">Request Feature</a>
+  </p>
+</div>
