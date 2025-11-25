@@ -94,10 +94,69 @@ export default function SlideEditor({
             backgroundColor: "#F9FAFB",
           }}
         >
-          {slide.content ? (
-            <pre style={{ margin: 0, fontSize: 12, color: "#6B7280", whiteSpace: "pre-wrap" }}>
-              {JSON.stringify(slide.content, null, 2)}
-            </pre>
+          {Array.isArray(slide.content) ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+              {slide.content.map((item: string, index: number) => (
+                <div key={index} style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start" }}>
+                  <span style={{ color: "#C9A86A", marginTop: "0.4rem" }}>•</span>
+                  <textarea
+                    value={item}
+                    onChange={(e) => {
+                      const newContent = [...slide.content];
+                      newContent[index] = e.target.value;
+                      onUpdate?.(slide.slide_id, { content: newContent });
+                    }}
+                    style={{
+                      width: "100%",
+                      padding: "0.5rem",
+                      border: "1px solid #E5E7EB",
+                      borderRadius: 4,
+                      fontSize: 14,
+                      fontFamily: "inherit",
+                      resize: "vertical",
+                      minHeight: "2.5rem",
+                    }}
+                  />
+                  <button
+                    onClick={() => {
+                      const newContent = slide.content.filter((_: string, i: number) => i !== index);
+                      onUpdate?.(slide.slide_id, { content: newContent });
+                    }}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "#EF4444",
+                      cursor: "pointer",
+                      padding: "0.25rem",
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : typeof slide.content === 'object' ? (
+            // Fallback for object content (like cover slide)
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+              {Object.entries(slide.content).map(([key, value]) => (
+                <div key={key} style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                  <label style={{ fontSize: 11, textTransform: "uppercase", color: "#6B7280", fontWeight: 600 }}>{key}</label>
+                  <input
+                    type="text"
+                    value={String(value)}
+                    onChange={(e) => {
+                      onUpdate?.(slide.slide_id, { content: { ...slide.content, [key]: e.target.value } });
+                    }}
+                    style={{
+                      padding: "0.5rem",
+                      border: "1px solid #E5E7EB",
+                      borderRadius: 4,
+                      fontSize: 14,
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
           ) : (
             <div style={{ color: "#9CA3AF", fontSize: 13 }}>No content blocks yet</div>
           )}

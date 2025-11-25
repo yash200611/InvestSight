@@ -125,6 +125,38 @@ export default function CompsTable({ peers }: { peers: PeerRow[] }) {
               </tr>
             ))}
           </tbody>
+          <tfoot style={{ borderTop: "2px solid #E5E7EB", backgroundColor: "#F3F4F6", fontWeight: 600 }}>
+            <tr>
+              <td style={{ padding: "0.75rem 1rem", color: "#374151" }}>Mean</td>
+              <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
+                {formatMultiple(peers.reduce((sum, p) => sum + p.ev_ebitda, 0) / peers.length)}
+              </td>
+              <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
+                {formatMultiple(peers.reduce((sum, p) => sum + p.ev_revenue, 0) / peers.length)}
+              </td>
+              <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
+                {formatMultiple(peers.reduce((sum, p) => sum + p.pe_ratio, 0) / peers.length)}
+              </td>
+              <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
+                {formatPercent(peers.reduce((sum, p) => sum + p.ebitda_margin, 0) / peers.length)}
+              </td>
+            </tr>
+            <tr>
+              <td style={{ padding: "0.75rem 1rem", color: "#374151" }}>Median</td>
+              <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
+                {formatMultiple(calculateMedian(peers.map(p => p.ev_ebitda)))}
+              </td>
+              <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
+                {formatMultiple(calculateMedian(peers.map(p => p.ev_revenue)))}
+              </td>
+              <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
+                {formatMultiple(calculateMedian(peers.map(p => p.pe_ratio)))}
+              </td>
+              <td style={{ padding: "0.75rem 1rem", textAlign: "right" }}>
+                {formatPercent(calculateMedian(peers.map(p => p.ebitda_margin)))}
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
@@ -134,4 +166,11 @@ export default function CompsTable({ peers }: { peers: PeerRow[] }) {
 function getColumnKey(idx: number): string {
   const keys = ["ticker", "ev_ebitda", "ev_revenue", "pe_ratio", "ebitda_margin"];
   return keys[idx];
+}
+
+function calculateMedian(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
