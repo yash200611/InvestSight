@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import * as finnhub from '@/lib/services/finnhub';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * MODULE E: Intelligence - Company Strategic Snapshot
  * GET /api/intelligence?symbol=AAPL

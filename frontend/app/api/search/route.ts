@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * REVAMPED SEARCH API - Multi-Stage with Exact Match Priority
  * 
@@ -46,32 +48,32 @@ function calculateScore(result: SearchResult, query: string, topIndustry?: strin
     score += 100;
     result.isExactMatch = true;
   }
-  
+
   // Symbol starts with query: +75
   else if (symbolLower.startsWith(queryLower)) {
     score += 75;
   }
-  
+
   // Exact company name match: +75
   else if (nameLower === queryLower) {
     score += 75;
   }
-  
+
   // Company name contains query: +50
   else if (nameLower.includes(queryLower)) {
     score += 50;
   }
-  
+
   // Same industry as top result: +25
   if (topIndustry && result.industry === topIndustry) {
     score += 25;
   }
-  
+
   // US exchange priority: +15
   if (isUSExchange(result.exchange)) {
     score += 15;
   }
-  
+
   // Fuzzy ticker match: +5
   else {
     score += 5;
@@ -100,14 +102,14 @@ export async function GET(request: NextRequest) {
       const profileRes = await fetch(
         `https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(qUpper)}&token=${finnhubKey}`
       );
-      
+
       if (profileRes.ok) {
         const profile = await profileRes.json();
-        
+
         // Check if we got valid data (Finnhub returns empty object for invalid tickers)
         if (profile.name && profile.ticker) {
           const marketCapInMillions = profile.marketCapitalization || 0;
-          
+
           // Only add if above $50M threshold
           if (marketCapInMillions >= 50) {
             results.push({
@@ -132,7 +134,7 @@ export async function GET(request: NextRequest) {
       const searchRes = await fetch(
         `https://finnhub.io/api/v1/search?q=${encodeURIComponent(q)}&token=${finnhubKey}`
       );
-      
+
       if (searchRes.ok) {
         const searchData = await searchRes.json();
         const symbolResults = (searchData.result || [])
@@ -145,7 +147,7 @@ export async function GET(request: NextRequest) {
             const profRes = await fetch(
               `https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(item.symbol)}&token=${finnhubKey}`
             );
-            
+
             if (profRes.ok) {
               const prof = await profRes.json();
               if (prof.name && prof.marketCapitalization >= 50) {
@@ -191,10 +193,10 @@ export async function GET(request: NextRequest) {
       // Exact matches always first
       if (a.isExactMatch && !b.isExactMatch) return -1;
       if (!a.isExactMatch && b.isExactMatch) return 1;
-      
+
       // Then by score
       if (b.score !== a.score) return b.score - a.score;
-      
+
       // Then by market cap (larger first)
       return b.marketCap - a.marketCap;
     });

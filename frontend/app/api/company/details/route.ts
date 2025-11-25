@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as finnhub from '@/lib/services/finnhub';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * MODULE A: Comps - Company Details
  * GET /api/company/details?symbol=AAPL
