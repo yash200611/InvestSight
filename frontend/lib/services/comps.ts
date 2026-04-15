@@ -36,71 +36,49 @@ export interface CompsResult {
  * Extract company data from Finnhub
  */
 async function extractCompanyData(symbol: string): Promise<CompanyData> {
-  try {
-    // Fetch data in parallel
-    const [profile, metrics] = await Promise.all([
-      finnhub.getProfile(symbol),
-      finnhub.getBasicFinancials(symbol),
-    ]);
+  // Let errors propagate — callers decide how to handle per-symbol failures
+  const [profile, metrics] = await Promise.all([
+    finnhub.getProfile(symbol),
+    finnhub.getBasicFinancials(symbol),
+  ]);
 
-    const metric = metrics.metric || {};
+  const metric = metrics.metric || {};
 
-    // Extract financials
-    const marketCap = (profile.marketCapitalization || 0) * 1_000_000;
-    const sharesOutstanding = (profile.shareOutstanding || 0) * 1_000_000;
+  const marketCap = (profile.marketCapitalization || 0) * 1_000_000;
+  const sharesOutstanding = (profile.shareOutstanding || 0) * 1_000_000;
 
-    // EBITDA
-    const ebitdaPerShare = metric.ebitdPerShareTTM || metric.ebitdPerShareAnnual || 0;
-    const ebitda = ebitdaPerShare * sharesOutstanding;
+  const ebitdaPerShare = metric.ebitdPerShareTTM || metric.ebitdPerShareAnnual || 0;
+  const ebitda = ebitdaPerShare * sharesOutstanding;
 
-    // Revenue
-    const operatingMargin = (metric.operatingMarginTTM || metric.operatingMarginAnnual || 0) / 100;
-    let revenue = 0;
-    if (operatingMargin > 0 && ebitda > 0) {
-      revenue = ebitda / operatingMargin;
-    } else {
-      const psRatio = metric.psTTM || metric.psAnnual || 0;
-      if (psRatio > 0) revenue = marketCap / psRatio;
-    }
-
-    // Enterprise Value
-    const totalDebt = (metric.totalDebtToEquityAnnual || 0) / 100 * marketCap;
-    const enterpriseValue = marketCap + totalDebt;
-
-    // Multiples (use Finnhub provided or calculate)
-    const evRevenue = metric.evRevenueTTM || (revenue > 0 ? enterpriseValue / revenue : 0);
-    const evEbitda = metric.evEbitdaTTM || (ebitda > 0 ? enterpriseValue / ebitda : 0);
-    const peRatio = metric.peTTM || metric.peAnnual || 0;
-    const ebitdaMargin = operatingMargin * 100;
-
-    return {
-      symbol,
-      name: profile.name || symbol,
-      revenue,
-      ebitda,
-      marketCap,
-      enterpriseValue,
-      evRevenue,
-      evEbitda,
-      peRatio,
-      ebitdaMargin,
-    };
-  } catch (error) {
-    console.error(`Failed to fetch data for ${symbol}:`, error);
-    // Return placeholder data
-    return {
-      symbol,
-      name: symbol,
-      revenue: 0,
-      ebitda: 0,
-      marketCap: 0,
-      enterpriseValue: 0,
-      evRevenue: 0,
-      evEbitda: 0,
-      peRatio: 0,
-      ebitdaMargin: 0,
-    };
+  const operatingMargin = (metric.operatingMarginTTM || metric.operatingMarginAnnual || 0) / 100;
+  let revenue = 0;
+  if (operatingMargin > 0 && ebitda > 0) {
+    revenue = ebitda / operatingMargin;
+  } else {
+    const psRatio = metric.psTTM || metric.psAnnual || 0;
+    if (psRatio > 0) revenue = marketCap / psRatio;
   }
+
+  const totalDebt = (metric.totalDebtToEquityAnnual || 0) / 100 * marketCap;
+  const enterpriseValue = marketCap + totalDebt;
+
+  const evRevenue = metric.evRevenueTTM || (revenue > 0 ? enterpriseValue / revenue : 0);
+  const evEbitda = metric.evEbitdaTTM || (ebitda > 0 ? enterpriseValue / ebitda : 0);
+  const peRatio = metric.peTTM || metric.peAnnual || 0;
+  const ebitdaMargin = operatingMargin * 100;
+
+  return {
+    symbol,
+    name: profile.name || symbol,
+    revenue,
+    ebitda,
+    marketCap,
+    enterpriseValue,
+    evRevenue,
+    evEbitda,
+    peRatio,
+    ebitdaMargin,
+  };
 }
 
 /**
@@ -117,14 +95,16 @@ function median(arr: number[]): number {
  * Run comps analysis
  */
 export async function runComps(symbol: string, peerSymbols: string[]): Promise<CompsResult> {
-  // Fetch target company data
+  // Fetch target — let errors propagate to the route handler
   const target = await extractCompanyData(symbol);
 
-  // Fetch peer company data in parallel
-  const peerPromises = peerSymbols.map(peer => extractCompanyData(peer));
-  const peers = await Promise.all(peerPromises);
+  // Fetch peers — skip individual failures, don't let one bad ticker kill the whole analysis
+  const peerResults = await Promise.allSettled(peerSymbols.map(peer => extractCompanyData(peer)));
+  const peers = peerResults
+    .filter((r): r is PromiseFulfilledResult<CompanyData> => r.status === 'fulfilled')
+    .map(r => r.value);
 
-  // Filter out invalid peers (no data)
+  // Filter out peers with no meaningful data
   const validPeers = peers.filter(p => p.enterpriseValue > 0 && p.revenue > 0);
 
   // Build multiples table

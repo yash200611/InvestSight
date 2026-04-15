@@ -92,6 +92,11 @@ export async function GET(request: NextRequest) {
     }
 
     const finnhubKey = process.env.FINNHUB_API_KEY;
+
+    if (!finnhubKey) {
+      return NextResponse.json({ error: 'FINNHUB_API_KEY not configured' }, { status: 500 });
+    }
+
     const results: SearchResult[] = [];
     const qUpper = q.toUpperCase();
 
@@ -102,6 +107,10 @@ export async function GET(request: NextRequest) {
       const profileRes = await fetch(
         `https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(qUpper)}&token=${finnhubKey}`
       );
+
+      if (profileRes.status === 401) {
+        return NextResponse.json({ error: 'Invalid Finnhub API key — update FINNHUB_API_KEY' }, { status: 500 });
+      }
 
       if (profileRes.ok) {
         const profile = await profileRes.json();
@@ -222,6 +231,6 @@ export async function GET(request: NextRequest) {
 
   } catch (error: any) {
     console.error('[SEARCH] Error:', error);
-    return NextResponse.json([], { status: 200 });
+    return NextResponse.json({ error: error.message || 'Search failed' }, { status: 500 });
   }
 }

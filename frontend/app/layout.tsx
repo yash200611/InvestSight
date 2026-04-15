@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 import Sidebar from '../components/shell/sidebar';
 import Topbar from '../components/shell/topbar';
+import ConfigBanner from '../components/shell/config-banner';
 
 export const metadata = {
   title: 'InvestSight',
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Sidebar />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <Topbar />
+            <ConfigBanner />
             <main style={{ padding: '2rem', maxWidth: 1280, margin: '0 auto', width: '100%' }}>{children}</main>
           </div>
         </div>

@@ -50,10 +50,16 @@ export async function POST(request: NextRequest) {
     }
 
     // Step 1: Fetch company data (Acquirer) using Finnhub only
-    const [profile, metrics] = await Promise.all([
-      finnhub.getProfile(symbol),
-      finnhub.getBasicFinancials(symbol),
-    ]);
+    let profile: any = {};
+    let metrics: any = { metric: {} };
+    try {
+      [profile, metrics] = await Promise.all([
+        finnhub.getProfile(symbol),
+        finnhub.getBasicFinancials(symbol),
+      ]);
+    } catch (err) {
+      console.warn('[PITCHDECK] Finnhub fetch failed, proceeding with limited data:', err);
+    }
 
     // Extract financial data from Finnhub metrics
     const marketCap = (profile.marketCapitalization || 0) * 1_000_000; // Finnhub returns in millions
@@ -180,6 +186,7 @@ Return ONLY valid JSON array format:
 
     // Step 3: Generate slides with OpenAI
     let slides;
+    let usedFallback = false;
     try {
       const completion = await openai.chat.completions.create({
         model: 'gpt-4',
@@ -200,6 +207,7 @@ Return ONLY valid JSON array format:
     } catch (err) {
       console.warn('OpenAI generation failed or parsing failed, using fallback:', err);
       slides = generateFallbackSlides(acquirerData, deckType);
+      usedFallback = true;
     }
 
     // Step 4: Store in Supabase
@@ -225,6 +233,7 @@ Return ONLY valid JSON array format:
       symbol,
       deckType,
       slides,
+      aiGenerated: !usedFallback,
       createdAt: new Date().toISOString(),
     });
   } catch (error: any) {

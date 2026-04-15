@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 /**
  * GET /api/comps/[ticker]
- * Returns complete company snapshot for Comps page
- * Fetches from FMP + Finnhub to populate all fields
+ * Returns company snapshot for Comps page using Finnhub only
  */
 export async function GET(
   request: NextRequest,
@@ -11,56 +10,74 @@ export async function GET(
 ) {
   try {
     const { ticker } = params;
-    
-    const fmpKey = process.env.FMP_API_KEY;
     const finnhubKey = process.env.FINNHUB_API_KEY;
 
-    // 1️⃣ FMP PROFILE (provides market cap, revenue, EBITDA, etc.)
-    const profileRes = await fetch(
-      `https://financialmodelingprep.com/api/v3/profile/${ticker}?apikey=${fmpKey}`
-    );
-    const profileData = await profileRes.json();
-    const profile = profileData[0];
+    if (!finnhubKey) {
+      return NextResponse.json({ error: 'FINNHUB_API_KEY not configured' }, { status: 500 });
+    }
 
-    if (!profile) {
+    const [profileRes, metricsRes, quoteRes] = await Promise.all([
+      fetch(`https://finnhub.io/api/v1/stock/profile2?symbol=${ticker}&token=${finnhubKey}`),
+      fetch(`https://finnhub.io/api/v1/stock/metric?symbol=${ticker}&metric=all&token=${finnhubKey}`),
+      fetch(`https://finnhub.io/api/v1/quote?symbol=${ticker}&token=${finnhubKey}`),
+    ]);
+
+    if (profileRes.status === 401 || metricsRes.status === 401) {
+      return NextResponse.json({ error: 'Invalid Finnhub API key — update FINNHUB_API_KEY' }, { status: 500 });
+    }
+
+    const profile = await profileRes.json();
+    const metricsData = await metricsRes.json();
+    const quote = await quoteRes.json();
+
+    if (!profile || !profile.name) {
       return NextResponse.json({ error: 'Company not found' }, { status: 404 });
     }
 
-    // 2️⃣ FINNHUB METRICS (provides enterprise value, margins, growth)
-    const metricRes = await fetch(
-      `https://finnhub.io/api/v1/stock/metric?symbol=${ticker}&metric=all&token=${finnhubKey}`
-    );
-    const metricData = await metricRes.json();
-    const metric = metricData.metric || {};
+    const metric = metricsData.metric || {};
+    const marketCap = (profile.marketCapitalization || 0) * 1_000_000;
+    const sharesOutstanding = (profile.shareOutstanding || 0) * 1_000_000;
 
-    // 3️⃣ Build response matching frontend expectations
+    // Derive revenue and EBITDA from Finnhub metrics
+    const ebitdaPerShare = metric.ebitdPerShareTTM || metric.ebitdPerShareAnnual || 0;
+    const ebitda = ebitdaPerShare * sharesOutstanding;
+    const operatingMargin = (metric.operatingMarginTTM || metric.operatingMarginAnnual || 0) / 100;
+    let revenue = 0;
+    if (operatingMargin > 0 && ebitda > 0) {
+      revenue = ebitda / operatingMargin;
+    } else {
+      const psRatio = metric.psTTM || metric.psAnnual || 0;
+      if (psRatio > 0) revenue = marketCap / psRatio;
+    }
+
+    const epsAnnual = metric.epsAnnual || 0;
+    const netIncome = epsAnnual * sharesOutstanding;
+
     return NextResponse.json({
       ticker: ticker.toUpperCase(),
-      name: profile.companyName || ticker,
-      sector: profile.sector || 'N/A',
-      industry: profile.industry || 'N/A',
-      
-      // Financials (in actual values, not formatted)
-      marketCap: profile.mktCap || 0,
-      revenue: profile.revenueTTM || 0,
-      ebitda: profile.ebitda || 0,
-      netIncome: profile.netIncomeTTM || 0,
-      
-      // Additional metrics
-      enterpriseValue: metric.enterpriseValue || 0,
+      name: profile.name || ticker,
+      sector: profile.finnhubIndustry || 'N/A',
+      industry: profile.finnhubIndustry || 'N/A',
+
+      marketCap,
+      revenue,
+      ebitda,
+      netIncome,
+
+      enterpriseValue: metric.enterpriseValueTTM || 0,
       revenueGrowth: metric.revenueGrowth3Y || 0,
-      ebitdaMargin: metric.ebitdaMargin || 0,
-      
-      // For display
-      price: profile.price || 0,
-      beta: profile.beta || 0,
-      volAvg: profile.volAvg || 0,
-      lastDiv: profile.lastDiv || 0,
-      changes: profile.changes || 0,
-      ceo: profile.ceo || 'N/A',
-      website: profile.website || '',
-      description: profile.description || '',
-      image: profile.image || '',
+      ebitdaMargin: operatingMargin,
+
+      price: quote.c || 0,
+      priceChange: quote.d || 0,
+      priceChangePct: quote.dp || 0,
+      beta: metric.beta || 0,
+      peRatio: metric.peTTM || metric.peAnnual || 0,
+
+      logo: profile.logo || '',
+      website: profile.weburl || '',
+      description: '',
+      image: profile.logo || '',
     });
   } catch (error: any) {
     console.error('Company fetch error:', error);
