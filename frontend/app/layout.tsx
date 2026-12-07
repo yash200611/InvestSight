@@ -1,24 +1,30 @@
 import type { ReactNode } from 'react';
+import { Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import Sidebar from '../components/shell/sidebar';
 import Topbar from '../components/shell/topbar';
 import ConfigBanner from '../components/shell/config-banner';
 
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-plex-mono', display: 'swap' });
+
 export const metadata = {
-  title: 'InvestSight',
-  description: 'AI Deal Execution Platform for Investment Banking',
+  title: 'InvestSight — Capital Markets Intelligence',
+  description: 'Real-time global markets, company intelligence, comps, valuation and deal workflows.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body>
-        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#F5F7FA' }}>
+    <html lang="en" className={`${inter.variable} ${plexMono.variable}`}>
+      <body style={{ fontFamily: 'var(--font-inter), Inter, system-ui, sans-serif' }}>
+        <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg)' }}>
           <Sidebar />
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <Topbar />
             <ConfigBanner />
-            <main style={{ padding: '2rem', maxWidth: 1280, margin: '0 auto', width: '100%' }}>{children}</main>
+            <main style={{ padding: '24px 28px', maxWidth: 1320, margin: '0 auto', width: '100%' }}>
+              {children}
+            </main>
           </div>
         </div>
       </body>

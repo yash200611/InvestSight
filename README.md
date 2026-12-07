@@ -1,482 +1,119 @@
-# 🎯 InvestSight
+# InvestSight
 
-**AI-Powered Deal Execution Platform for Investment Banking**
+**Capital-markets workbench for equity research and investment banking workflows** — live market data, trading comps, valuation, an AI analyst copilot, pitch-book generation with PowerPoint export, and a per-user deal pipeline.
 
-InvestSight is a professional-grade, full-stack investment banking platform that streamlines the entire M&A workflow—from deal sourcing and comparable company analysis to pitch deck generation and valuation modeling. Built with modern technologies and designed for Goldman Sachs-level standards.
+![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ecf8e?logo=supabase&logoColor=white)
+![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o--mini-412991?logo=openai&logoColor=white)
 
-![InvestSight Banner](https://img.shields.io/badge/Investment%20Banking-AI%20Powered-blue?style=for-the-badge)
-![Next.js](https://img.shields.io/badge/Next.js-14-black?style=for-the-badge&logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)
-![Node.js](https://img.shields.io/badge/Node.js-20-green?style=for-the-badge&logo=node.js)
-
----
-
-## 📋 Table of Contents
-
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Getting Started](#-getting-started)
-- [Project Structure](#-project-structure)
-- [API Documentation](#-api-documentation)
-- [Configuration](#-configuration)
-- [Development](#-development)
-- [Deployment](#-deployment)
-- [License](#-license)
+Every number on screen comes from reported data (Finnhub). When a figure is not reported, the app shows "—" instead of estimating it.
 
 ---
 
-## ✨ Features
+## Features
 
-### 🔍 **Intelligence Module**
-- **Company Strategic Snapshots**: AI-generated investment highlights, risks, and market opportunities
-- **Real-time Market Data**: Live quotes, financial metrics, and news from Finnhub API
-- **Peer Analysis**: Automatic identification of comparable companies
-- **Graceful Fallback**: Mock data support for offline/demo mode
+| Module | What it does |
+| --- | --- |
+| **Command Center / Global Markets** | Live quotes across equity indices, fixed income & credit, commodities, FX and crypto (via ETF proxies), refreshed every 30 s. |
+| **Screening** | Filters a 24-name large-cap universe by sector, market cap, P/E and EBITDA margin, using live fundamentals. |
+| **Company Intelligence** | Profile, live quote, TTM financials, valuation multiples, returns, recent news and AI-written highlights. |
+| **Trading Comps** | Builds a peer set (by industry, or chosen by you) and calculates the EV/Revenue, EV/EBITDA, P/E and margin medians. |
+| **Valuation** | Implied EV, equity value and price per share from multiples, with a sensitivity table and football-field chart. Comes pre-filled from reported revenue, EBITDA, net debt and share count. |
+| **AI Copilot** | Chat analyst. It finds the tickers in your question, loads their live price, fundamentals and headlines, and answers from that data only. |
+| **Pitch Decks** | M&A, IPO or company pitch books drafted from live fundamentals, with an acquirer/target pro forma. You can edit slides in the browser and **export to .pptx**. Decks are saved to your account. |
+| **Deal Pipeline** | Kanban board across five stages with drag-and-drop, deal notes, and links to that deal's comps, valuation and deck. Stored in Postgres and private to each user. |
+| **Auth** | Email and password accounts through Supabase Auth. Sessions are cookie-based and refreshed by Next.js middleware. |
 
-### 📊 **Comps Analysis**
-- **Interactive Peer Selection**: Click to toggle recommended peers in/out of analysis
-- **Dynamic Metrics**: Real-time calculation of Median EV/EBITDA, P/E, EV/Revenue
-- **Mean & Median Statistics**: Automated summary rows with proper null handling
-- **Company Snapshot Cards**: Professional display of key financials
-
-### 💰 **Valuation Tools**
-- **Football Field Charts**: Visual valuation range comparison
-- **Sensitivity Tables**: Multi-dimensional valuation scenarios
-- **Implied Price Calculation**: Equity value and per-share pricing
-- **Auto-populate**: Fetch company data automatically by ticker
-
-### 🎯 **Deal Pipeline**
-- **Kanban Board**: 5-stage pipeline (Sourcing → Pitch → Mandate → Execution → Closed)
-- **Professional Deal Cards**: Deal type, sector, value, and timeline tracking
-- **In-memory Persistence**: Session-based deal storage (Supabase-ready)
-- **Create Deal Modal**: Comprehensive form with validation
-
-### 📑 **Pitch Deck Generation**
-- **AI-Powered Slides**: OpenAI GPT-4 generates M&A-specific content
-- **Slide Editor**: Edit slide titles and bullet points inline
-- **Export Functionality**: Download decks (future: PPTX export)
-- **Deal-Specific**: Supports acquirer/target scenarios
-
-### 🎨 **Professional UI/UX**
-- **Design System**: CSS variables for consistent theming (navy + gold palette)
-- **Responsive Layout**: Sidebar navigation with topbar
-- **Error Handling**: Graceful degradation and user-friendly error messages
-- **Loading States**: Skeleton loaders and progress indicators
-
----
-
-## 🛠️ Tech Stack
-
-### **Frontend**
-- **Framework**: [Next.js 14](https://nextjs.org/) (App Router)
-- **Language**: TypeScript
-- **Styling**: Vanilla CSS with design tokens
-- **State Management**: React hooks + in-memory stores
-- **Data Fetching**: Native `fetch` with custom API client
-
-### **Backend (Future)**
-- **Runtime**: Node.js 20
-- **Framework**: NestJS (modular architecture)
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth (demo mode supported)
-
-### **External APIs**
-- **Market Data**: [Finnhub Stock API](https://finnhub.io/)
-- **AI Insights**: [OpenAI GPT-4](https://openai.com/)
-- **Database**: [Supabase](https://supabase.com/) (optional)
-
-### **Development Tools**
-- **Package Manager**: npm
-- **Linting**: ESLint
-- **Type Checking**: TypeScript strict mode
-- **Version Control**: Git + GitHub
-
----
-
-## 🚀 Getting Started
-
-### **Prerequisites**
-- Node.js 20+ and npm
-- API Keys (optional for core features):
-  - Finnhub API Key (free tier: [finnhub.io](https://finnhub.io/))
-  - OpenAI API Key ([platform.openai.com](https://platform.openai.com/))
-  - Supabase Project (optional: [supabase.com](https://supabase.com/))
-
-### **Installation**
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/yash200611/InvestSight.git
-   cd InvestSight
-   ```
-
-2. **Install dependencies**
-   ```bash
-   # Frontend
-   cd frontend
-   npm install
-
-   # Backend (optional)
-   cd ../backend
-   npm install
-   ```
-
-3. **Configure environment variables**
-
-   Create `frontend/.env.local`:
-   ```env
-   # Optional - API keys (app works without them using mock data)
-   FINNHUB_API_KEY=your_finnhub_key_here
-   OPENAI_API_KEY=your_openai_key_here
-   
-   # Optional - Supabase (not required for core features)
-   NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-   SUPABASE_SERVICE_KEY=your_supabase_service_key
-   ```
-
-   **Note**: The app includes intelligent fallbacks:
-   - **No Finnhub key?** → Uses mock company data
-   - **No OpenAI key?** → Returns placeholder insights
-   - **No Supabase?** → In-memory storage for deals
-
-4. **Run the development server**
-   ```bash
-   cd frontend
-   npm run dev
-   ```
-
-5. **Open your browser**
-   ```
-   http://localhost:3000
-   ```
-
----
-
-## 📁 Project Structure
+## Architecture
 
 ```
-InvestSight/
-├── frontend/
-│   ├── app/
-│   │   ├── api/                    # Next.js API routes
-│   │   │   ├── intelligence/       # Company intelligence endpoint
-│   │   │   ├── comps/              # Comparable company analysis
-│   │   │   ├── valuation/          # Valuation calculator
-│   │   │   ├── deals/              # Deal CRUD operations
-│   │   │   └── pitchdeck/          # Pitch deck generation
-│   │   ├── comps/                  # Comps analysis page
-│   │   ├── deals/                  # Deal pipeline page
-│   │   ├── intelligence/           # Intelligence page
-│   │   ├── pitch/                  # Pitch deck page
-│   │   ├── valuation/              # Valuation page
-│   │   ├── layout.tsx              # Root layout
-│   │   └── globals.css             # Global styles
-│   ├── components/
-│   │   ├── comps/                  # Comps components
-│   │   ├── deals/                  # Deal pipeline components
-│   │   ├── pitch/                  # Pitch deck components
-│   │   ├── shell/                  # Sidebar, Topbar
-│   │   └── valuation/              # Valuation charts
-│   ├── lib/
-│   │   ├── api.ts                  # API client functions
-│   │   ├── services/               # External API services
-│   │   ├── stores/                 # In-memory data stores
-│   │   └── mock/                   # Mock data providers
-│   ├── styles/
-│   │   └── design-tokens.css       # CSS variables
-│   └── package.json
-├── backend/                        # NestJS backend (optional)
-│   ├── src/
-│   │   └── modules/
-│   │       ├── companies/
-│   │       ├── pitch/
-│   │       └── auth/
-│   └── package.json
-└── README.md
+Browser (React, Next.js App Router)
+   │  typed client: frontend/lib/api.ts
+   ▼
+Next.js API routes  (frontend/app/api/*)    ← the backend
+   │
+   ├─ lib/server/market-data.ts   Finnhub → normalized company, quote, news and comps models
+   ├─ OpenAI (gpt-4o-mini)        copilot, deck drafting, insights; prompts limited to the fetched data
+   └─ Supabase                    Postgres with row-level security + Auth
 ```
 
----
+- **Backend-for-frontend:** provider keys stay on the server, the browser only calls `/api/*`, and routes return normalized shapes rather than raw vendor payloads.
+- **Row-level security:** API routes query Supabase as the signed-in user, so Postgres policies (`auth.uid() = user_id`) make sure no one can read or change another user's deals or decks.
+- **Caching:** Finnhub responses are cached for a set time per endpoint (quotes 30 s, news 15 min, fundamentals 1 h, profiles 24 h), which keeps the app inside the free tier's 60 requests/min.
+- **Health checks:** `/api/health` checks each provider, and a banner in the app flags any key that is missing or invalid.
 
-## 📡 API Documentation
+### API
 
-### **Core Endpoints**
+| Method | Route | Description |
+| --- | --- | --- |
+| GET | `/api/search?q=` | Company search |
+| GET | `/api/company/:ticker` | Normalized company snapshot |
+| GET | `/api/comps/:ticker` | Snapshot + live quote |
+| POST | `/api/comps/run` | Comps table for `{ symbol, peers? }` |
+| GET | `/api/valuation/:ticker` | Valuation seed (revenue, EBITDA, net debt, shares) |
+| POST | `/api/valuation/run` | Implied valuation range + sensitivity |
+| GET | `/api/intelligence?symbol=` | Full company intelligence + AI insights |
+| GET | `/api/market-data?symbols=` | Batch live quotes |
+| POST | `/api/screening` | Screen by criteria |
+| POST | `/api/copilot` | AI analyst chat grounded in live data |
+| POST | `/api/pitchdeck/generate` | Generate (and save) a pitch deck |
+| GET | `/api/pitchdeck/saved` | Your saved decks |
+| GET/POST | `/api/deals` | List / create deals |
+| PATCH/DELETE | `/api/deals/:id` | Update stage, notes, etc. / delete |
+| GET | `/api/health` | Provider status |
 
-#### **GET /api/intelligence?symbol={TICKER}**
-Returns comprehensive company intelligence with AI insights.
+## Getting started
 
-**Response:**
-```json
-{
-  "profile": { "name": "Apple Inc.", "ticker": "AAPL", "sector": "Technology" },
-  "quote": { "current": 185.92, "change": 2.15, "changePercent": 1.17 },
-  "financials": { "latest": { "revenue": 383000000000, "ebitda": 120000000000 } },
-  "valuation": { "peRatio": 29.5, "evToEbitda": 22.3 },
-  "peers": ["MSFT", "GOOGL", "META"],
-  "news": [...],
-  "aiInsights": "Investment highlights..."
-}
-```
-
-#### **POST /api/comps/run**
-Generates comparable company analysis.
-
-**Request:**
-```json
-{
-  "symbol": "AAPL",
-  "peers": ["MSFT", "GOOGL"]  // optional custom peers
-}
-```
-
-**Response:**
-```json
-{
-  "target": { "symbol": "AAPL", "name": "Apple Inc.", ... },
-  "peers": [...],
-  "multiplesTable": [...],
-  "summary": {
-    "medianEvEbitda": 15.2,
-    "medianPE": 25.3,
-    "medianEvRevenue": 4.1
-  }
-}
-```
-
-#### **POST /api/valuation/run**
-Calculates implied enterprise value and equity value.
-
-**Request:**
-```json
-{
-  "revenue": 50000,        // in millions
-  "ebitda": 12000,
-  "evEbitdaMultiple": 12.5,
-  "evRevenueMultiple": 3.2
-}
-```
-
-**Response:**
-```json
-{
-  "valuationLow": 120000,
-  "valuationMid": 150000,
-  "valuationHigh": 160000,
-  "valuation_range": { "low": 120000, "high": 160000 },
-  "sensitivityTable": [...],
-  "footballField": [...]
-}
-```
-
-#### **GET /api/deals/list**
-Returns all deals from in-memory store.
-
-**Response:**
-```json
-[
-  {
-    "id": "1",
-    "name": "Project Atlas - Tech Unicorn IPO",
-    "stage": "mandate",
-    "deal_value": 15000000000,
-    "deal_type": "IPO",
-    "sector": "Technology",
-    "created_at": "2024-01-15T10:00:00Z"
-  }
-]
-```
-
-#### **POST /api/deals/create**
-Creates a new deal.
-
-**Request:**
-```json
-{
-  "name": "Project Zeus - AI Startup Acquisition",
-  "stage": "sourcing",
-  "deal_value": 5000000000,
-  "company_ticker": "ZEUS",
-  "deal_type": "M&A",
-  "sector": "Technology"
-}
-```
-
----
-
-## ⚙️ Configuration
-
-### **API Keys Setup**
-
-1. **Finnhub (Free Tier)**
-   - Sign up at [finnhub.io](https://finnhub.io/)
-   - Get your API key from the dashboard
-   - Add to `.env.local` as `FINNHUB_API_KEY`
-   - **Rate Limit**: 60 calls/minute
-
-2. **OpenAI (Paid)**
-   - Create account at [platform.openai.com](https://platform.openai.com/)
-   - Generate API key from API keys section
-   - Add to `.env.local` as `OPENAI_API_KEY`
-   - **Model Used**: GPT-4 (for pitch decks and intelligence)
-
-3. **Supabase (Optional)**
-   - Create project at [supabase.com](https://supabase.com/)
-   - Get URL and keys from project settings
-   - Add all three keys to `.env.local`
-   - **Used For**: Deal persistence (future: user auth)
-
-### **Running Without API Keys**
-
-The app is designed to work fully without ANY API keys:
-- **Intelligence**: Returns mock company data
-- **Comps**: Uses Finnhub free tier or mock peers
-- **Valuation**: Works entirely client-side (no API needed)
-- **Deals**: Uses in-memory storage (persists during session)
-- **Pitch**: Returns sample slides
-
----
-
-## 🔧 Development
-
-### **Available Scripts**
+**Requirements:** Node 18.17+ and three free accounts: [Finnhub](https://finnhub.io), [OpenAI](https://platform.openai.com) and [Supabase](https://supabase.com).
 
 ```bash
-# Frontend
-npm run dev          # Start development server (port 3000)
-npm run build        # Build for production
-npm run start        # Start production server
-npm run lint         # Run ESLint
-
-# Backend (optional)
-npm run dev          # Start NestJS dev server (port 4000)
-npm run build        # Build backend
-npm run start:prod   # Start production server
+git clone https://github.com/yash200611/InvestSight.git
+cd InvestSight
+npm install
+cp frontend/.env.example frontend/.env.local   # then fill in the keys
 ```
 
-### **Code Quality**
+**Database setup (one time):**
+1. Create a Supabase project.
+2. Open **SQL Editor → New query**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
+3. Copy **Project URL** and the **anon public** key from **Settings → API** into `frontend/.env.local`.
+4. Optional, for local testing: turn off **Authentication → Providers → Email → Confirm email** so new accounts can sign in right away.
 
-- **TypeScript Strict Mode**: Enabled for type safety
-- **ESLint**: Configured with Next.js recommended rules
-- **Null Safety**: Optional chaining (`?.`) used throughout
-- **Error Boundaries**: Graceful fallbacks for API failures
+**Run it:**
 
-### **Development Tips**
-
-1. **Clear Next.js Cache**
-   ```bash
-   rm -rf .next && npm run dev
-   ```
-
-2. **Check API Routes**
-   - API routes log to terminal console
-   - Use browser DevTools Network tab
-   - Check `console.log` statements in API routes
-
-3. **Mock Data Testing**
-   - Temporarily remove API keys from `.env.local`
-   - Verify all pages still render correctly
-   - Check fallback UI states
-
----
-
-## 🚀 Deployment
-
-### **Vercel (Recommended)**
-
-1. Push code to GitHub
-2. Import project in [Vercel Dashboard](https://vercel.com/)
-3. Add environment variables in Vercel project settings
-4. Deploy
-
-### **Environment Variables for Production**
-
-```env
-FINNHUB_API_KEY=xxxxx
-OPENAI_API_KEY=xxxxx
-NEXT_PUBLIC_SUPABASE_URL=https://xxxxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=xxxxx
-SUPABASE_SERVICE_KEY=xxxxx
-NODE_ENV=production
+```bash
+npm run dev            # http://localhost:3000
+# or a production build
+npm run build && npm start
 ```
 
-### **Build Optimization**
+Visit `/api/health`. It should report `"ok": true` for Finnhub, OpenAI and Supabase.
 
-- Next.js automatic code splitting
-- Image optimization enabled
-- CSS minification in production
-- TypeScript type checking pre-build
+## Deployment (Vercel)
 
----
+1. Import the repo on [vercel.com/new](https://vercel.com/new) and set **Root Directory** to `frontend`.
+2. Add the four variables from `.env.example` under **Settings → Environment Variables**.
+3. In Supabase **Authentication → URL Configuration**, set the Site URL to your Vercel domain and add `https://<your-domain>/auth/callback` to the redirect URLs.
 
-## 📊 Features Roadmap
+## Project structure
 
-### ✅ **Completed**
-- [x] Company Intelligence with AI insights
-- [x] Interactive Comps Analysis
-- [x] Valuation Calculator with Football Field
-- [x] Deal Pipeline Kanban Board
-- [x] Pitch Deck Generation
-- [x] Mock data fallbacks
-- [x] Professional UI/UX
+```
+frontend/
+  app/                 pages (App Router) and api/ routes
+  components/          shell, auth, deals, pitch, comps, valuation, markets
+  lib/
+    api.ts             typed browser client
+    server/            market-data service, deal validation
+    services/finnhub.ts
+    supabase/          browser and server clients
+    export-pptx.ts     client-side PowerPoint export
+  middleware.ts        Supabase session refresh
+supabase/schema.sql    tables + row-level security policies
+```
 
-### 🚧 **In Progress**
-- [ ] Drag-and-drop deal cards between stages
-- [ ] Export pitch decks to PPTX
-- [ ] Historical financial data charts
-- [ ] User authentication with Supabase
-- [ ] Deal notes and file uploads
+## Data notes
 
-### 🔮 **Planned**
-- [ ] AI-powered deal matching
-- [ ] Real-time collaboration
-- [ ] Mobile app (React Native)
-- [ ] Integration with Bloomberg Terminal
-- [ ] Advanced DCF modeling
-- [ ] Email notifications for deal updates
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## 🙏 Acknowledgments
-
-- **Finnhub** for providing comprehensive market data API
-- **OpenAI** for GPT-4 AI capabilities
-- **Next.js** team for the amazing framework
-- **Supabase** for backend infrastructure
-- **Goldman Sachs** for design inspiration
-
----
-
-## 📧 Contact
-
-**Project Maintainer**: Yash  
-**GitHub**: [@yash200611](https://github.com/yash200611)  
-**Repository**: [InvestSight](https://github.com/yash200611/InvestSight)
-
----
-
-<div align="center">
-  <p>Built with ❤️ for Investment Bankers</p>
-  <p>
-    <a href="https://github.com/yash200611/InvestSight/issues">Report Bug</a>
-    ·
-    <a href="https://github.com/yash200611/InvestSight/issues">Request Feature</a>
-  </p>
-</div>
+- Fundamentals are trailing-twelve-month figures derived from Finnhub per-share metrics multiplied by shares outstanding. Enterprise value is Finnhub's reported EV.
+- Finnhub's free tier does not price raw indices or FX, so the markets pages use liquid ETFs as clearly labelled proxies (for example SPY for the S&P 500).
+- AI output is for research and demonstration only and is not investment advice.

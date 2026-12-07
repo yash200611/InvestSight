@@ -47,7 +47,8 @@ export interface FinnhubNews {
  */
 export async function searchSymbol(query: string): Promise<{ symbol: string; description: string }[]> {
   const response = await fetch(
-    `${BASE_URL}/search?q=${encodeURIComponent(query)}&token=${FINNHUB_KEY}`
+    `${BASE_URL}/search?q=${encodeURIComponent(query)}&token=${FINNHUB_KEY}`,
+    { next: { revalidate: 3600 } }
   );
   
   if (!response.ok) {
@@ -70,7 +71,8 @@ export async function searchSymbol(query: string): Promise<{ symbol: string; des
  */
 export async function getProfile(symbol: string): Promise<FinnhubProfile> {
   const response = await fetch(
-    `${BASE_URL}/stock/profile2?symbol=${symbol}&token=${FINNHUB_KEY}`
+    `${BASE_URL}/stock/profile2?symbol=${symbol}&token=${FINNHUB_KEY}`,
+    { next: { revalidate: 86400 } }
   );
   
   if (!response.ok) {
@@ -85,7 +87,8 @@ export async function getProfile(symbol: string): Promise<FinnhubProfile> {
  */
 export async function getQuote(symbol: string): Promise<FinnhubQuote> {
   const response = await fetch(
-    `${BASE_URL}/quote?symbol=${symbol}&token=${FINNHUB_KEY}`
+    `${BASE_URL}/quote?symbol=${symbol}&token=${FINNHUB_KEY}`,
+    { next: { revalidate: 30 } }
   );
   
   if (!response.ok) {
@@ -100,7 +103,8 @@ export async function getQuote(symbol: string): Promise<FinnhubQuote> {
  */
 export async function getPeers(symbol: string): Promise<string[]> {
   const response = await fetch(
-    `${BASE_URL}/stock/peers?symbol=${symbol}&token=${FINNHUB_KEY}`
+    `${BASE_URL}/stock/peers?symbol=${symbol}&token=${FINNHUB_KEY}`,
+    { next: { revalidate: 86400 } }
   );
   
   if (!response.ok) {
@@ -118,7 +122,8 @@ export async function getCompanyNews(symbol: string, daysBack: number = 30): Pro
   const fromDate = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   
   const response = await fetch(
-    `${BASE_URL}/company-news?symbol=${symbol}&from=${fromDate}&to=${toDate}&token=${FINNHUB_KEY}`
+    `${BASE_URL}/company-news?symbol=${symbol}&from=${fromDate}&to=${toDate}&token=${FINNHUB_KEY}`,
+    { next: { revalidate: 900 } }
   );
   
   if (!response.ok) {
@@ -133,7 +138,8 @@ export async function getCompanyNews(symbol: string, daysBack: number = 30): Pro
  */
 export async function getBasicFinancials(symbol: string): Promise<any> {
   const response = await fetch(
-    `${BASE_URL}/stock/metric?symbol=${symbol}&metric=all&token=${FINNHUB_KEY}`
+    `${BASE_URL}/stock/metric?symbol=${symbol}&metric=all&token=${FINNHUB_KEY}`,
+    { next: { revalidate: 3600 } }
   );
   
   if (!response.ok) {

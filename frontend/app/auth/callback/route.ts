@@ -1,20 +1,15 @@
-import { createClient } from '@supabase/supabase-js';
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from "next/server";
+import { getSupabaseServer, isSupabaseConfigured } from "@/lib/supabase/server";
 
+// Landing URL for Supabase email-confirmation links: exchanges the one-time
+// code for a session cookie, then sends the user into the app.
 export async function GET(request: NextRequest) {
-  const requestUrl = new URL(request.url);
-  const code = requestUrl.searchParams.get('code');
-
-  if (code) {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
-
-    await supabase.auth.exchangeCodeForSession(code);
+  const code = request.nextUrl.searchParams.get("code");
+  if (code && isSupabaseConfigured()) {
+    const { error } = await getSupabaseServer().auth.exchangeCodeForSession(code);
+    if (error) {
+      return NextResponse.redirect(new URL(`/auth/login?error=${encodeURIComponent(error.message)}`, request.url));
+    }
   }
-
-  // Redirect to dashboard after login
-  return NextResponse.redirect(new URL('/dashboard', request.url));
+  return NextResponse.redirect(new URL("/dashboard", request.url));
 }

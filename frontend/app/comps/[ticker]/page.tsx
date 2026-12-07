@@ -38,7 +38,6 @@ export default function CompsTickerPage() {
         setCompanyData(data);
         setActivePeers(data.recommendedPeers || []);
 
-        console.log(`[COMPS] Auto-loaded ${ticker}: ${data.name}`);
 
         // Auto-generate comps with recommended peers
         setGenerating(true);
@@ -48,7 +47,6 @@ export default function CompsTickerPage() {
         });
         setCompsResult(compsData);
 
-        console.log(`[COMPS] Generated comps for ${ticker}`);
       } catch (err: any) {
         setError(err.message || 'Failed to load company data.');
       } finally {

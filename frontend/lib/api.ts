@@ -1,4 +1,6 @@
-// Use Next.js API routes (server-side, secure)
+import { getSupabaseBrowser } from "./supabase/client";
+
+// Use Next.js API routes where server-side integrations are still needed.
 const API_BASE = '/api';
 
 async function apiFetch(path: string, options: RequestInit = {}) {
@@ -31,17 +33,26 @@ async function apiFetch(path: string, options: RequestInit = {}) {
 }
 
 export async function login(payload: { email: string; password: string }) {
-  return apiFetch('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  const { data, error } = await getSupabaseBrowser().auth.signInWithPassword(payload);
+  if (error) throw new Error(error.message);
+  return data;
 }
 
 export async function register(payload: { email: string; password: string; name: string }) {
-  return apiFetch('/auth/register', {
-    method: 'POST',
-    body: JSON.stringify(payload),
+  const { data, error } = await getSupabaseBrowser().auth.signUp({
+    email: payload.email,
+    password: payload.password,
+    options: {
+      data: { full_name: payload.name },
+      emailRedirectTo: `${window.location.origin}/auth/callback`,
+    },
   });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function logout() {
+  await getSupabaseBrowser().auth.signOut();
 }
 
 export async function searchCompanies(q: string) {
@@ -74,29 +85,35 @@ export async function impliedValuation(payload: {
   });
 }
 
-export async function listDeals() {
-  return apiFetch('/deals/list', { method: 'GET' });
-}
-
-export async function createDeal(payload: {
+export interface Deal {
+  id: string;
   name: string;
   stage: string;
-  company_ticker?: string;
-  deal_value?: number;
-  deal_type?: string;
-  sector?: string;
-}) {
-  return apiFetch('/deals/create', {
-    method: 'POST',
-    body: JSON.stringify({
-      name: payload.name,
-      stage: payload.stage,
-      ...(payload.company_ticker ? { company_ticker: payload.company_ticker } : {}),
-      ...(payload.deal_value ? { deal_value: payload.deal_value } : {}),
-      ...(payload.deal_type ? { deal_type: payload.deal_type } : {}),
-      ...(payload.sector ? { sector: payload.sector } : {}),
-    }),
-  });
+  company_ticker?: string | null;
+  deal_value?: number | null;
+  deal_type?: string | null;
+  sector?: string | null;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type DealInput = Partial<Omit<Deal, "id" | "created_at" | "updated_at">>;
+
+export async function listDeals(): Promise<Deal[]> {
+  return apiFetch("/deals");
+}
+
+export async function createDeal(payload: DealInput & { name: string }): Promise<Deal> {
+  return apiFetch("/deals", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function updateDeal(id: string, payload: DealInput): Promise<Deal> {
+  return apiFetch(`/deals/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) });
+}
+
+export async function deleteDeal(id: string): Promise<void> {
+  await apiFetch(`/deals/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function generatePitch(payload: {
@@ -118,10 +135,22 @@ export async function generatePitch(payload: {
   });
 }
 
-export async function exportPitch(payload: { pitch_id: string }) {
-  return apiFetch('/pitch/export', {
-    method: 'POST',
-    body: JSON.stringify(payload),
+export async function getMarketData(symbols: string[]) {
+  const params = new URLSearchParams({ symbols: symbols.join(",") });
+  return apiFetch(`/market-data?${params.toString()}`);
+}
+
+export async function runScreen(criteria: {
+  sector?: string;
+  minMarketCap?: number;
+  maxMarketCap?: number;
+  minPe?: number;
+  maxPe?: number;
+  minMargin?: number;
+}) {
+  return apiFetch("/screening", {
+    method: "POST",
+    body: JSON.stringify(criteria),
   });
 }
 
@@ -133,9 +162,15 @@ export async function getCompanyForValuation(ticker: string) {
   return apiFetch(`/valuation/${encodeURIComponent(ticker)}`);
 }
 
-export async function strategicAnalysis(payload: { prompt: string; context?: Record<string, any> }) {
-  return apiFetch('/ai/strategic-analysis', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+export interface CopilotMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export async function askCopilot(payload: { messages: CopilotMessage[]; tickers?: string[] }) {
+  return apiFetch("/copilot", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function listPitchDecks() {
+  return apiFetch("/pitchdeck/saved");
 }

@@ -1,32 +1,40 @@
+"use client";
+
+import { useState } from "react";
+import type { Deal } from "../../lib/api";
 import DealCard from "./deal-card";
 
-interface Deal {
-  id: string;
-  name: string;
-  stage: string;
-  company_ticker?: string;
-  deal_value?: number;
-  created_at?: string;
-  updated_at?: string;
-}
 
 export default function PipelineColumn({
   title,
   stage,
   deals,
   onDealClick,
+  onDropDeal,
 }: {
   title: string;
   stage: string;
   deals: Deal[];
   onDealClick?: (deal: Deal) => void;
+  onDropDeal?: (dealId: string, stage: string) => void;
 }) {
   const stageDeals = deals.filter((d) => d.stage === stage);
+  const [over, setOver] = useState(false);
 
   return (
     <div
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const id = e.dataTransfer.getData("text/deal-id");
+        if (id) onDropDeal?.(id, stage);
+      }}
+     
       style={{
-        backgroundColor: "#F8FAFC",
+        backgroundColor: over ? "#EEF0FF" : "#F8FAFC",
+        outline: over ? "2px dashed var(--brand)" : "none",
         borderRadius: 12,
         padding: "1rem",
         minHeight: 400,

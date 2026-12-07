@@ -44,7 +44,6 @@ export default function ValuationTickerPage() {
         setEvEbitda(data.evToEbitda.toFixed(1));
         setEvRevenue(data.evToRevenue.toFixed(1));
         
-        console.log(`[VALUATION] Auto-populated ${ticker}: Revenue=$${data.revenue.toFixed(1)}M, EBITDA=$${data.ebitda.toFixed(1)}M`);
       } catch (err: any) {
         setError(err.message || 'Failed to load company data.');
       } finally {

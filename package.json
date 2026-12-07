@@ -1,18 +1,13 @@
 {
   "name": "investsight-monorepo",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "scripts": {
-    "dev:backend": "npm --prefix backend run dev",
-    "build:backend": "npm --prefix backend run build",
-    "dev:frontend": "npm --prefix frontend run dev"
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix frontend run start"
   },
   "workspaces": [
-    "backend",
     "frontend"
-  ],
-  "devDependencies": {
-    "ts-node-dev": "^2.0.0",
-    "typescript": "^5.6.0"
-  }
+  ]
 }

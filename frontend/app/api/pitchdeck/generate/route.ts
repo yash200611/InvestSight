@@ -1,320 +1,208 @@
-import { NextRequest, NextResponse } from 'next/server';
-import OpenAI from 'openai';
-import * as finnhub from '@/lib/services/finnhub';
-import { createServerSupabaseClient } from '@/lib/supabase';
+import { NextRequest, NextResponse } from "next/server";
+import OpenAI from "openai";
+import { getCompanySnapshot, getQuote, type CompanySnapshot } from "@/lib/server/market-data";
+import { getSupabaseServer, isSupabaseConfigured } from "@/lib/supabase/server";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+export const dynamic = "force-dynamic";
 
-/**
- * MODULE D: Pitch Decks - Generate AI Pitch Deck
- * POST /api/pitchdeck/generate
- * Body: {
- *   ticker: "AAPL",
- *   target_ticker?: "OPENAI",
- *   deck_type: "M&A" | "IPO" | "General",
- *   advisors?: ["Goldman Sachs", "Evercore"],
- *   deal_type?: "M&A" | "IPO" | "General"
- * }
- * Returns: {
- *   deckId: string,
- *   slides: Array<{ title, bullets }>
- * }
- */
-export async function POST(request: NextRequest) {
-  try {
-    const supabase = createServerSupabaseClient();
+export interface Slide {
+  slide_id: string;
+  title: string;
+  type: string;
+  content: string[];
+}
 
-    // Get authenticated user
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+const DECK_TYPES = ["M&A", "IPO", "General"] as const;
 
-    if (!session) {
-      // For demo purposes, allow unauthorized requests if running locally or for testing
-      console.warn('No session found, using demo user for pitch generation');
-      // return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+// Snapshot values are in USD millions.
+const money = (millions: number) => {
+  if (!millions) return "n/a";
+  const abs = Math.abs(millions);
+  if (abs >= 1_000_000) return `$${(millions / 1_000_000).toFixed(2)}T`;
+  if (abs >= 1_000) return `$${(millions / 1_000).toFixed(1)}B`;
+  return `$${millions.toFixed(0)}M`;
+};
+const multiple = (x: number) => (x ? `${x.toFixed(1)}x` : "n/a");
+const pct = (x: number) => (x ? `${x.toFixed(1)}%` : "n/a");
 
-    const userId = session?.user?.id || 'demo-user-id';
+function factSheet(c: CompanySnapshot, price?: number) {
+  return [
+    `${c.name} (${c.ticker}) — ${c.industry}, ${c.exchange}`,
+    price ? `Share price: $${price.toFixed(2)}` : null,
+    `Market cap: ${money(c.marketCap)} | Enterprise value: ${money(c.enterpriseValue)}`,
+    `Revenue (TTM): ${money(c.revenue)} | EBITDA (TTM): ${money(c.ebitda)} | Net income (TTM): ${money(c.netIncome)}`,
+    `EBITDA margin: ${pct(c.ebitdaMargin)} | Revenue growth (YoY): ${pct(c.growth)}`,
+    `EV/Revenue: ${multiple(c.evToRevenue)} | EV/EBITDA: ${multiple(c.evToEbitda)} | P/E: ${multiple(c.peRatio)}`,
+    `Debt/Equity: ${c.debtToEquity ? c.debtToEquity.toFixed(2) : "n/a"} | ROE: ${pct(c.roe * 100)} | Beta: ${c.beta ? c.beta.toFixed(2) : "n/a"}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
-    const body = await request.json();
-    const { ticker, target_ticker, deck_type, advisors, deal_type } = body;
-    // Support legacy field names if needed
-    const symbol = ticker || body.symbol;
-    const deckType = deck_type || body.deckType;
+/** Slides built purely from reported data — used when no AI key is set. */
+function dataSlides(deckType: string, a: CompanySnapshot, aPrice: number, t: CompanySnapshot | null, tPrice: number): Slide[] {
+  const overview = (c: CompanySnapshot, price: number) => [
+    `${c.industry} · ${c.exchange}`,
+    price ? `Share price $${price.toFixed(2)}` : "Share price n/a",
+    `Market cap ${money(c.marketCap)} · EV ${money(c.enterpriseValue)}`,
+    `Revenue ${money(c.revenue)} · EBITDA ${money(c.ebitda)} (${pct(c.ebitdaMargin)} margin)`,
+    `Revenue growth ${pct(c.growth)} YoY · Net income ${money(c.netIncome)}`,
+  ];
+  const slides: Slide[] = [
+    {
+      slide_id: "1",
+      title: t ? `${a.name} / ${t.name}` : `${a.name} — ${deckType} Discussion Materials`,
+      type: "cover",
+      content: [deckType === "General" ? "Discussion materials" : `${deckType} discussion materials`, new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })],
+    },
+    { slide_id: "2", title: `${a.name} Overview`, type: "company_overview", content: overview(a, aPrice) },
+  ];
+  if (t) slides.push({ slide_id: "3", title: `${t.name} Overview`, type: "target_overview", content: overview(t, tPrice) });
 
-    if (!symbol) {
-      return NextResponse.json({ error: 'Symbol required' }, { status: 400 });
-    }
+  const rows = t ? [a, t] : [a];
+  slides.push({
+    slide_id: String(slides.length + 1),
+    title: "Trading Multiples",
+    type: "valuation",
+    content: rows.map((c) => `${c.ticker}: EV/Revenue ${multiple(c.evToRevenue)} · EV/EBITDA ${multiple(c.evToEbitda)} · P/E ${multiple(c.peRatio)}`),
+  });
 
-    // Step 1: Fetch company data (Acquirer) using Finnhub only
-    let profile: any = {};
-    let metrics: any = { metric: {} };
-    try {
-      [profile, metrics] = await Promise.all([
-        finnhub.getProfile(symbol),
-        finnhub.getBasicFinancials(symbol),
-      ]);
-    } catch (err) {
-      console.warn('[PITCHDECK] Finnhub fetch failed, proceeding with limited data:', err);
-    }
-
-    // Extract financial data from Finnhub metrics
-    const marketCap = (profile.marketCapitalization || 0) * 1_000_000; // Finnhub returns in millions
-    const ebitdaPerShare = metrics.metric?.ebitdPerShareTTM || 0;
-    const epsAnnual = metrics.metric?.epsAnnual || 0;
-    const sharesOutstanding = (profile.shareOutstanding || 0) * 1_000_000; // Finnhub returns in millions
-
-    // Calculate TTM financials
-    const ebitda = ebitdaPerShare * sharesOutstanding;
-    const netIncome = epsAnnual * sharesOutstanding;
-
-    // Estimate revenue from EBITDA margin (typical tech margin ~30%)
-    const ebitdaMargin = metrics.metric?.operatingMarginTTM || 0.30;
-    const revenue = ebitdaMargin > 0 ? ebitda / ebitdaMargin : marketCap * 0.3;
-
-    const acquirerData = {
-      name: profile.name || symbol,
-      ticker: symbol,
-      sector: profile.finnhubIndustry || 'N/A',
-      marketCap: marketCap,
-      revenue: revenue,
-      ebitda: ebitda,
-      netIncome: netIncome,
-    };
-
-    // Step 1b: Fetch Target Data (if applicable)
-    let targetData = null;
-    if (target_ticker) {
-      if (target_ticker.toUpperCase() === 'OPENAI') {
-        // Mock Private Data for OpenAI
-        targetData = {
-          name: 'OpenAI',
-          ticker: 'OPENAI',
-          sector: 'Artificial Intelligence',
-          marketCap: 86000000000, // $86B valuation
-          revenue: 2000000000, // $2B est
-          ebitda: -500000000, // Loss
-          type: 'Private'
-        };
-      } else {
-        // Try fetching as public using Finnhub
-        try {
-          const [tProfile, tMetrics] = await Promise.all([
-            finnhub.getProfile(target_ticker),
-            finnhub.getBasicFinancials(target_ticker),
-          ]);
-
-          const tMarketCap = (tProfile.marketCapitalization || 0) * 1_000_000;
-          const tEbitdaPerShare = tMetrics.metric?.ebitdPerShareTTM || 0;
-          const tSharesOutstanding = (tProfile.shareOutstanding || 0) * 1_000_000;
-          const tEbitda = tEbitdaPerShare * tSharesOutstanding;
-          const tEbitdaMargin = tMetrics.metric?.operatingMarginTTM || 0.30;
-          const tRevenue = tEbitdaMargin > 0 ? tEbitda / tEbitdaMargin : tMarketCap * 0.3;
-
-          targetData = {
-            name: tProfile.name || target_ticker,
-            ticker: target_ticker,
-            sector: tProfile.finnhubIndustry || 'N/A',
-            marketCap: tMarketCap,
-            revenue: tRevenue,
-            ebitda: tEbitda,
-            type: 'Public'
-          };
-        } catch (e) {
-          console.log('Failed to fetch target data, assuming private/unknown');
-          targetData = { name: target_ticker, ticker: target_ticker, type: 'Private' };
-        }
-      }
-    }
-
-    // Step 3: Generate slides with OpenAI
-    let prompt = `You are an investment banking analyst creating a ${deckType} pitch deck.`;
-
-    if (deal_type === 'M&A' && targetData) {
-      prompt += `\n\nDeal Context: M&A Transaction
-Acquirer: ${acquirerData.name} (${acquirerData.ticker}) - Sector: ${acquirerData.sector}
-Target: ${targetData.name} (${targetData.ticker}) - Sector: ${targetData.sector} - Type: ${targetData.type}
-Advisors: ${advisors ? advisors.join(', ') : 'None'}
-
-Financials (Acquirer):
-Revenue: $${((acquirerData.revenue || 0) / 1_000_000_000).toFixed(1)}B
-EBITDA: $${((acquirerData.ebitda || 0) / 1_000_000_000).toFixed(1)}B
-Market Cap: $${((acquirerData.marketCap || 0) / 1_000_000_000).toFixed(1)}B
-
-Financials (Target):
-Revenue: ${targetData.revenue ? '$' + (targetData.revenue / 1_000_000_000).toFixed(1) + 'B' : 'N/A'}
-EBITDA: ${targetData.ebitda ? '$' + (targetData.ebitda / 1_000_000_000).toFixed(1) + 'B' : 'N/A'}
-Valuation: ${targetData.marketCap ? '$' + (targetData.marketCap / 1_000_000_000).toFixed(1) + 'B' : 'N/A'}
-
-Generate a professional M&A pitch deck. Focus on strategic rationale, synergies, and transaction overview.`;
-    } else {
-      prompt += `\n\nCompany: ${acquirerData.name} (${acquirerData.ticker})
-Sector: ${acquirerData.sector}
-Market Cap: $${((acquirerData.marketCap || 0) / 1_000_000_000).toFixed(1)}B
-Revenue: $${((acquirerData.revenue || 0) / 1_000_000_000).toFixed(1)}B
-EBITDA: $${((acquirerData.ebitda || 0) / 1_000_000_000).toFixed(1)}B`;
-    }
-
-    prompt += `\n\nGenerate a professional pitch deck with the following slides. For each slide, provide:
-- title: Short, professional title
-- content: Array of 3-5 concise bullet points or key information
-
-Slides to generate:
-1. Cover Page (Transaction Overview)
-2. Executive Summary
-3. Strategic Rationale (Why this deal?)
-4. Target Overview (${targetData ? targetData.name : 'Target'})
-5. Pro Forma Financial Impact
-6. Valuation Analysis
-7. Transaction Structure & Timeline
-8. Risks & Mitigants
-9. Appendix
-
-Return ONLY valid JSON array format:
-[
-  {
-    "slide_id": "1",
-    "title": "...",
-    "type": "cover",
-    "content": ["...", "..."]
-  },
-  ...
-]`;
-
-    // Step 3: Generate slides with OpenAI
-    let slides;
-    let usedFallback = false;
-    try {
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4',
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.7,
-        max_tokens: 3000,
-      });
-
-      const content = completion.choices[0].message.content || '[]';
-      const cleanContent = content.replace(/```json\n?/g, '').replace(/```\n?/g, '');
-      const parsedSlides = JSON.parse(cleanContent);
-
-      // Ensure content field exists (map bullets to content if needed)
-      slides = parsedSlides.map((slide: any) => ({
-        ...slide,
-        content: slide.content || slide.bullets || []
-      }));
-    } catch (err) {
-      console.warn('OpenAI generation failed or parsing failed, using fallback:', err);
-      slides = generateFallbackSlides(acquirerData, deckType);
-      usedFallback = true;
-    }
-
-    // Step 4: Store in Supabase
-    const { data: deck, error } = await supabase
-      .from('pitch_decks')
-      .insert({
-        user_id: userId,
-        symbol,
-        deal_type: deckType,
-        slides,
-        status: 'draft',
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Supabase insert error:', error);
-      // Continue even if storage fails
-    }
-
-    return NextResponse.json({
-      deckId: deck?.id || `deck_${Date.now()}`,
-      symbol,
-      deckType,
-      slides,
-      aiGenerated: !usedFallback,
-      createdAt: new Date().toISOString(),
+  if (t && t.marketCap > 0 && a.marketCap > 0) {
+    const combinedRevenue = a.revenue + t.revenue;
+    const combinedEbitda = a.ebitda + t.ebitda;
+    slides.push({
+      slide_id: String(slides.length + 1),
+      title: "Illustrative Combination (pre-synergy, pre-premium)",
+      type: "pro_forma",
+      content: [
+        `Relative size: target equity value is ${((t.marketCap / a.marketCap) * 100).toFixed(1)}% of acquirer`,
+        `Combined revenue ${money(combinedRevenue)} · combined EBITDA ${money(combinedEbitda)}`,
+        `Combined EBITDA margin ${pct(combinedRevenue ? (combinedEbitda / combinedRevenue) * 100 : 0)}`,
+        `Target EV at current multiple ${money(t.enterpriseValue)}; at 30% premium ≈ ${money(t.marketCap * 1.3 + (t.enterpriseValue - t.marketCap))}`,
+      ],
     });
-  } catch (error: any) {
-    console.error('Pitch deck generation error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Pitch deck generation failed' },
-      { status: 500 }
-    );
+  }
+
+  slides.push({
+    slide_id: String(slides.length + 1),
+    title: "Balance Sheet & Returns",
+    type: "financials",
+    content: rows.map((c) => `${c.ticker}: Debt/Equity ${c.debtToEquity ? c.debtToEquity.toFixed(2) : "n/a"} · Current ratio ${c.currentRatio ? c.currentRatio.toFixed(2) : "n/a"} · ROE ${pct(c.roe * 100)} · ROA ${pct(c.roa * 100)}`),
+  });
+  return slides;
+}
+
+function parseAiSlides(raw: string): Slide[] | null {
+  try {
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed.slides;
+    if (!Array.isArray(list) || !list.length) return null;
+    return list.map((s: any, i: number) => ({
+      slide_id: String(i + 1),
+      title: String(s.title || `Slide ${i + 1}`),
+      type: String(s.type || "content"),
+      content: (Array.isArray(s.content) ? s.content : Array.isArray(s.bullets) ? s.bullets : []).map(String),
+    }));
+  } catch {
+    return null;
   }
 }
 
-/**
- * Fallback slides if OpenAI fails
- */
-function generateFallbackSlides(companyData: any, deckType: string) {
-  return [
-    {
-      slide_id: '1',
-      title: `${companyData.name} - ${deckType} Overview`,
-      type: 'cover',
-      content: {
-        company: companyData.name,
-        ticker: companyData.ticker,
-        sector: companyData.sector,
-        date: new Date().toLocaleDateString(),
-      },
-    },
-    {
-      slide_id: '2',
-      title: 'Executive Summary',
-      type: 'executive_summary',
-      content: [
-        'Leading company in the sector with strong market position',
-        'Consistent financial performance and growth trajectory',
-        'Attractive investment opportunity with multiple value drivers',
-        'Strategic fit for potential acquirers in the space',
-      ],
-    },
-    {
-      slide_id: '3',
-      title: 'Financial Snapshot',
-      type: 'financial_snapshot',
-      content: [
-        `Revenue (TTM): $${((companyData.revenue || 0) / 1_000_000_000).toFixed(1)}B`,
-        `EBITDA: $${((companyData.ebitda || 0) / 1_000_000_000).toFixed(1)}B`,
-        `Market Cap: $${((companyData.marketCap || 0) / 1_000_000_000).toFixed(1)}B`,
-        `P/E Ratio: ${(companyData.peRatio || 0).toFixed(1)}x`,
-      ],
-    },
-    {
-      slide_id: '4',
-      title: 'Valuation Analysis',
-      type: 'valuation',
-      content: [
-        'Trading comparables analysis',
-        'Transaction comparables review',
-        'DCF-based intrinsic valuation',
-        'Implied valuation range and recommendation',
-      ],
-    },
-    {
-      slide_id: '5',
-      title: 'Strategic Rationale',
-      type: 'strategic_rationale',
-      content: [
-        'Significant market opportunity in growing sector',
-        'Strong competitive advantages and barriers to entry',
-        'Operational synergies for potential acquirers',
-        'Multiple paths to value creation',
-      ],
-    },
-    {
-      slide_id: '6',
-      title: 'Next Steps',
-      type: 'appendix',
-      content: [
-        'Management presentations to potential buyers',
-        'Data room preparation and due diligence',
-        'Detailed financial model and projections',
-        'Transaction timeline and milestones',
-      ],
-    },
-  ];
+export async function POST(request: NextRequest) {
+  const body = await request.json().catch(() => ({}));
+  const symbol = String(body.ticker || "").trim().toUpperCase();
+  const targetSymbol = String(body.target_ticker || "").trim().toUpperCase();
+  const deckType = DECK_TYPES.includes(body.deck_type) ? body.deck_type : "General";
+  const advisors: string[] = Array.isArray(body.advisors) ? body.advisors.map(String).filter(Boolean).slice(0, 6) : [];
+
+  if (!symbol) return NextResponse.json({ error: "Ticker required" }, { status: 400 });
+
+  let acquirer: CompanySnapshot;
+  let target: CompanySnapshot | null = null;
+  try {
+    acquirer = await getCompanySnapshot(symbol);
+    if (targetSymbol) target = await getCompanySnapshot(targetSymbol);
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message || "Company data unavailable" }, { status: 404 });
+  }
+  const [aQuote, tQuote] = await Promise.all([
+    getQuote(symbol).catch(() => null),
+    target ? getQuote(targetSymbol).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  let slides: Slide[] | null = null;
+  let aiGenerated = false;
+  let aiError: string | null = null;
+
+  if (process.env.OPENAI_API_KEY) {
+    const facts = [
+      `Deck type: ${deckType}`,
+      advisors.length ? `Advisors: ${advisors.join(", ")}` : null,
+      `\nCOMPANY${target ? " (ACQUIRER)" : ""}:\n${factSheet(acquirer, aQuote?.current)}`,
+      target ? `\nTARGET:\n${factSheet(target, tQuote?.current)}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        temperature: 0.4,
+        max_tokens: 3000,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are an investment banking associate drafting a pitch book. Use ONLY the figures in the fact sheet; never invent numbers, " +
+              "and write 'n/a' where data is missing. Qualitative points must be framed as discussion items, not facts. " +
+              'Return JSON: {"slides":[{"title":string,"type":string,"content":string[]}]} with 7-9 slides, 3-5 concise bullets each.',
+          },
+          {
+            role: "user",
+            content:
+              `${facts}\n\nSlides: cover, executive summary, ${target ? "strategic rationale, target overview, illustrative pro forma combination, " : "company overview, investment highlights, "}` +
+              `valuation (trading multiples), key risks, next steps.`,
+          },
+        ],
+      });
+      slides = parseAiSlides(completion.choices[0]?.message?.content || "");
+      aiGenerated = Boolean(slides);
+      if (!slides) aiError = "AI returned an unreadable response";
+    } catch (error: any) {
+      aiError = error?.status === 401 ? "OpenAI key rejected" : error?.message || "AI generation failed";
+    }
+  }
+
+  if (!slides) slides = dataSlides(deckType, acquirer, aQuote?.current || 0, target, tQuote?.current || 0);
+
+  // Persist for signed-in users (row-level security scopes it to them).
+  let pitchId: string | null = null;
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    const { data: auth } = await supabase.auth.getUser();
+    if (auth.user) {
+      const { data } = await supabase
+        .from("pitch_decks")
+        .insert({ ticker: symbol, target_ticker: targetSymbol || null, deck_type: deckType, slides, ai_generated: aiGenerated, user_id: auth.user.id })
+        .select("id")
+        .single();
+      pitchId = data?.id ?? null;
+    }
+  }
+
+  return NextResponse.json({
+    pitch_id: pitchId,
+    ticker: symbol,
+    target_ticker: targetSymbol || null,
+    deck_type: deckType,
+    company_name: acquirer.name,
+    target_name: target?.name ?? null,
+    slides,
+    ai_generated: aiGenerated,
+    ai_error: aiError,
+    saved: Boolean(pitchId),
+    created_at: new Date().toISOString(),
+  });
 }

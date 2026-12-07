@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface IntelligenceData {
   profile: { name: string; ticker: string; sector: string; marketCap: number; logo?: string; weburl?: string };
@@ -10,7 +10,8 @@ interface IntelligenceData {
   performance: { roe: number; roa: number; debtToEquity: number; currentRatio: number };
   peers: string[];
   news: { headline: string; source: string; url: string; datetime: number; summary: string }[];
-  aiInsights: string;
+  aiInsights: string | null;
+  aiEnabled?: boolean;
 }
 
 function fmtCurrency(n: number): string {
@@ -73,9 +74,7 @@ export default function IntelligencePage() {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<IntelligenceData | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const sym = ticker.trim().toUpperCase();
+  async function load(sym: string) {
     if (!sym) return;
     setError(null);
     setData(null);
@@ -91,6 +90,21 @@ export default function IntelligencePage() {
       setLoading(false);
     }
   }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    load(ticker.trim().toUpperCase());
+  }
+
+  // Auto-load when arriving from global search (?symbol=AAPL)
+  useEffect(() => {
+    const sym = new URLSearchParams(window.location.search).get("symbol");
+    if (sym) {
+      setTicker(sym.toUpperCase());
+      load(sym.toUpperCase());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const changeColor = data && data.quote.change >= 0 ? '#059669' : '#DC2626';
 
@@ -268,8 +282,8 @@ export default function IntelligencePage() {
               <span style={{ fontSize: 16 }}>✦</span>
               AI Strategic Insights
             </div>
-            <div style={{ fontSize: 14, color: '#374151', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
-              {data.aiInsights}
+            <div style={{ fontSize: 14, color: data.aiInsights ? '#374151' : '#9CA3AF', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
+              {data.aiInsights || 'AI insights are unavailable — configure OPENAI_API_KEY to enable generated analysis.'}
             </div>
           </div>
 

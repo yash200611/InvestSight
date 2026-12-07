@@ -1,12 +1,4 @@
-interface Deal {
-  id: string;
-  name: string;
-  stage: string;
-  company_ticker?: string;
-  deal_value?: number;
-  created_at?: string;
-  updated_at?: string;
-}
+import type { Deal } from "../../lib/api";
 
 export default function DealCard({
   deal,
@@ -15,7 +7,7 @@ export default function DealCard({
   deal: Deal;
   onClick?: () => void;
 }) {
-  const formatValue = (value: number | undefined) => {
+  const formatValue = (value: number | null | undefined) => {
     if (!value) return null;
     if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(1)}B`;
     if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`;
@@ -36,6 +28,11 @@ export default function DealCard({
   return (
     <div
       onClick={onClick}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/deal-id", deal.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
       style={{
         backgroundColor: "#FFFFFF",
         borderRadius: 8,

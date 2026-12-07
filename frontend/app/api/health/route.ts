@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,27 +55,24 @@ export async function GET() {
     }
   }
 
-  // Check Supabase
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseKey) {
-    services.supabase = { ok: false, message: 'Supabase env vars not configured' };
+  // Check Supabase (database + auth): the deals table must exist.
+  const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!sbUrl || !sbKey) {
+    services.supabase = { ok: false, message: 'Supabase not configured — deals, accounts and saved decks are disabled' };
   } else {
     try {
-      const res = await fetch(`${supabaseUrl}/rest/v1/`, {
-        headers: { apikey: supabaseKey },
-        signal: AbortSignal.timeout(5000),
-      });
-      // 400 = connected but no table specified, that's fine
-      if (res.ok || res.status === 400) {
+      const sb = createClient(sbUrl, sbKey, { auth: { persistSession: false } });
+      const { error } = await sb.from('deals').select('id', { head: true, count: 'exact' });
+      if (!error) {
         services.supabase = { ok: true, message: 'Connected' };
-      } else if (res.status === 401 || res.status === 403) {
-        services.supabase = { ok: false, message: 'Invalid key — update NEXT_PUBLIC_SUPABASE_ANON_KEY' };
+      } else if (/relation|schema cache|does not exist/i.test(error.message)) {
+        services.supabase = { ok: false, message: 'Tables missing — run supabase/schema.sql in the Supabase SQL editor' };
       } else {
-        services.supabase = { ok: false, message: `HTTP ${res.status} — project may be paused` };
+        services.supabase = { ok: false, message: error.message || 'Query failed' };
       }
     } catch {
-      services.supabase = { ok: false, message: 'Connection failed — visit supabase.com to resume project' };
+      services.supabase = { ok: false, message: 'Connection failed' };
     }
   }
 
