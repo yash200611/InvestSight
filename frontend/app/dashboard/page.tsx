@@ -26,7 +26,7 @@ export default function DashboardPage() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Command Center</h1>
-          <p className="page-sub">Live cross-asset snapshot and quick access to every workflow. All figures are real-time from market data providers.</p>
+          <p className="page-sub">Cross-asset snapshot and quick access to every workflow. Market data from Finnhub, refreshed every 60 seconds; may be delayed.</p>
         </div>
       </div>
 

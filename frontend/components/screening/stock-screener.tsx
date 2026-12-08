@@ -57,7 +57,7 @@ export default function StockScreener() {
   return (
     <section className="card">
       <div className="card-head">
-        <div className="section-title">Live Equity Screener</div>
+        <div className="section-title">Equity Screener</div>
         <span className="badge">Finnhub · live fundamentals</span>
       </div>
 

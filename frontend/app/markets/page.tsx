@@ -10,8 +10,8 @@ export default function MarketsPage() {
         <div>
           <h1 className="page-title">Global Markets</h1>
           <p className="page-sub">
-            Live cross-asset prices — equities, fixed income, commodities, FX and crypto. Indices, rates and currencies
-            track liquid ETF proxies; crypto is spot from Binance. Quotes refresh automatically.
+            Cross-asset prices — equities, fixed income, commodities, FX and crypto. Indices, rates and currencies
+            track liquid ETF proxies; crypto is spot from Binance. Market data from Finnhub, refreshed every 60 seconds; may be delayed.
           </p>
         </div>
       </div>

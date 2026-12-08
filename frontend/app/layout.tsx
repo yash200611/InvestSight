@@ -10,7 +10,7 @@ const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600
 
 export const metadata = {
   title: 'InvestSight — Capital Markets Intelligence',
-  description: 'Real-time global markets, company intelligence, comps, valuation and deal workflows.',
+  description: 'Company intelligence, public comparables and valuation built on sourced market data (Finnhub; may be delayed).',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
