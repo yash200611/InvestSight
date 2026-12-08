@@ -68,6 +68,7 @@ export interface NewsItem {
 }
 
 class MissingKeyError extends Error {
+  name = "MissingKeyError";
   constructor() {
     super("FINNHUB_API_KEY is not configured — set it in frontend/.env.local to load live data.");
   }
@@ -251,6 +252,10 @@ export interface LiveQuote {
   open: number;
   previousClose: number;
   source: DataSource;
+  /** Epoch ms of the quote (exchange timestamp when provided). */
+  asOf?: number;
+  /** True when a refresh failed and the last good value is being served. */
+  stale?: boolean;
 }
 
 const UNAVAILABLE = (symbol: string): LiveQuote => ({
@@ -272,7 +277,7 @@ export async function getQuotes(symbols: string[]): Promise<LiveQuote[]> {
   return Promise.all(
     clean.map(async (symbol): Promise<LiveQuote> => {
       try {
-        const quote = await finnhub.getQuote(symbol);
+        const { data: quote, fetchedAt, stale } = await finnhub.getQuoteFetched(symbol);
         if (!quote || !quote.c) return UNAVAILABLE(symbol);
         return {
           symbol,
@@ -284,6 +289,8 @@ export async function getQuotes(symbols: string[]): Promise<LiveQuote[]> {
           open: quote.o || quote.c,
           previousClose: quote.pc || quote.c - (quote.d || 0),
           source: "provider",
+          asOf: quote.t ? quote.t * 1000 : fetchedAt,
+          stale,
         };
       } catch {
         return UNAVAILABLE(symbol);

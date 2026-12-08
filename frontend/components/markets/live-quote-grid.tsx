@@ -15,6 +15,16 @@ interface LiveQuote {
   open: number;
   previousClose: number;
   source: "provider" | "unavailable";
+  asOf?: number;
+  stale?: boolean;
+}
+
+function fmtTime(ms: number) {
+  const d = new Date(ms);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString("en-US", sameDay
+    ? { hour: "numeric", minute: "2-digit" }
+    : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function fmtPrice(value: number) {
@@ -38,7 +48,7 @@ function DayRange({ low, high, current }: { low: number; high: number; current: 
   );
 }
 
-export default function LiveQuoteGrid({ symbols, refreshMs = 30000 }: { symbols: MarketSymbol[]; refreshMs?: number }) {
+export default function LiveQuoteGrid({ symbols, refreshMs = 60000 }: { symbols: MarketSymbol[]; refreshMs?: number }) {
   const [quotes, setQuotes] = useState<Record<string, LiveQuote>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,7 +70,9 @@ export default function LiveQuoteGrid({ symbols, refreshMs = 30000 }: { symbols:
         setAsOf(data.asOf || null);
         setError(null);
       } catch (err: any) {
-        if (active) setError(err.message || "Failed to load market data");
+        // Keep showing whatever we already have; never surface raw errors to visitors.
+        if (active) setError(err?.message || "fetch failed");
+        console.warn("[market-data]", err?.message || err);
       } finally {
         if (active) setLoading(false);
       }
@@ -73,25 +85,25 @@ export default function LiveQuoteGrid({ symbols, refreshMs = 30000 }: { symbols:
   }, [symbolKey, refreshMs]);
 
   const values = Object.values(quotes);
-  const isLive = values.some((q) => q.source === "provider");
+  const priced = values.filter((q) => q.source === "provider" && q.current);
+  const anyStale = Boolean(error) || priced.some((q) => q.stale);
 
   return (
     <div>
       <div className="meta-row" style={{ marginBottom: 12 }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-          <span className={`live-dot ${isLive ? "on" : "off"}`} />
-          {isLive ? "Live" : loading ? "Loading…" : "Unavailable"}
+          <span className={`live-dot ${priced.length && !anyStale ? "on" : "off"}`} />
+          {loading && !priced.length ? "Loading…" : anyStale && priced.length ? "Delayed" : "Market data from Finnhub"}
         </span>
-        {asOf && <span>Updated {new Date(asOf).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}
-        <span>· {Math.round(refreshMs / 1000)}s refresh</span>
+        <span>Refreshed every {Math.round(refreshMs / 1000)}s; may be delayed</span>
+        {asOf && <span>Checked {fmtTime(asOf)}</span>}
       </div>
-
-      {error && <div style={{ color: "var(--neg)", fontSize: 13, marginBottom: 10 }}>{error}</div>}
 
       <div className="quote-grid">
         {symbols.map((meta) => {
           const q = quotes[meta.symbol];
           const unavailable = !q || q.source !== "provider" || !q.current;
+          const delayed = Boolean(q?.stale || error);
           const up = (q?.changePercent ?? 0) >= 0;
           return (
             <div key={meta.symbol} className="quote-tile">
@@ -112,7 +124,10 @@ export default function LiveQuoteGrid({ symbols, refreshMs = 30000 }: { symbols:
                 loading && !q ? (
                   <div className="skel" style={{ height: 28, width: "60%", marginTop: 16 }} />
                 ) : (
-                  <div style={{ marginTop: 16, color: "var(--text-3)", fontSize: 13 }}>Unavailable</div>
+                  <div style={{ marginTop: 12 }}>
+                    <span className="quote-price" style={{ color: "var(--text-3)" }}>—</span>
+                    <div style={{ marginTop: 8, color: "var(--text-3)", fontSize: 12 }}>No quote available right now</div>
+                  </div>
                 )
               ) : (
                 <>
@@ -123,6 +138,11 @@ export default function LiveQuoteGrid({ symbols, refreshMs = 30000 }: { symbols:
                     </span>
                   </div>
                   <DayRange low={q.low} high={q.high} current={q.current} />
+                  {q.asOf && (
+                    <div style={{ marginTop: 8, fontSize: 11, color: delayed ? "var(--warn, #B45309)" : "var(--text-3)" }}>
+                      {delayed ? "Delayed · " : ""}as of {fmtTime(q.asOf)}
+                    </div>
+                  )}
                 </>
               )}
             </div>
