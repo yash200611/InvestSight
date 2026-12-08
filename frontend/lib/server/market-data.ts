@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { chat, getAiConfig } from "@/lib/server/ai";
 import * as finnhub from "@/lib/services/finnhub";
 
 // Every value returned here is fetched live from Finnhub. When data is not
@@ -400,7 +400,7 @@ export async function getNews(symbol: string): Promise<NewsItem[]> {
   }
 }
 
-export async function getCompanyIntelligence(symbol: string) {
+export async function getCompanyIntelligence(symbol: string, { includeAi = false }: { includeAi?: boolean } = {}) {
   const [company, quote, news] = await Promise.all([
     getCompanySnapshot(symbol),
     getQuote(symbol),
@@ -441,32 +441,38 @@ export async function getCompanyIntelligence(symbol: string) {
     },
     peers: company.recommendedPeers,
     news,
-    aiInsights: await generateAiInsights(company),
-    aiEnabled: Boolean(process.env.OPENAI_API_KEY),
+    aiInsights: includeAi ? await generateAiInsights(company) : null,
+    aiEnabled: Boolean(getAiConfig()),
+    aiModel: getAiConfig()?.label ?? null,
     source: company.source,
   };
 }
 
-async function generateAiInsights(company: CompanySnapshot) {
-  if (!process.env.OPENAI_API_KEY) {
-    // No AI key configured — return null so the UI can show an honest
-    // "AI insights unavailable" state rather than a canned paragraph.
-    return null;
-  }
+export async function generateAiInsights(company: CompanySnapshot) {
+  // No AI provider configured — null lets the UI show an honest
+  // "AI insights unavailable" state rather than a canned paragraph.
+  if (!getAiConfig()) return null;
+  const b = (v: number) => (v ? `$${(v / 1000).toFixed(1)}B` : "n/a");
   try {
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+    const { text } = await chat({
+      temperature: 0.4,
+      maxTokens: 700,
       messages: [
         {
+          role: "system",
+          content: "You are an equity research analyst. Use only the figures provided; do not invent numbers. Be concise.",
+        },
+        {
           role: "user",
-          content: `Write concise institutional investment highlights, risks, opportunities, and competitive positioning for ${company.name} (${company.ticker}).`,
+          content:
+            `${company.name} (${company.ticker}), ${company.industry}. Market cap ${b(company.marketCap)}, EV ${b(company.enterpriseValue)}, ` +
+            `TTM revenue ${b(company.revenue)}, EBITDA ${b(company.ebitda)}, revenue growth ${company.growth ? company.growth.toFixed(1) + "%" : "n/a"}, ` +
+            `EV/EBITDA ${company.evToEbitda ? company.evToEbitda.toFixed(1) + "x" : "n/a"}, P/E ${company.peRatio ? company.peRatio.toFixed(1) + "x" : "n/a"}.\n\n` +
+            "Write: Investment highlights (3 bullets), Key risks (3 bullets), Competitive positioning (2 sentences).",
         },
       ],
-      temperature: 0.5,
-      max_tokens: 700,
     });
-    return completion.choices[0].message.content || null;
+    return text || null;
   } catch {
     return null;
   }

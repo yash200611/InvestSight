@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import OpenAI from "openai";
+import { AiUnavailableError, chat, getAiConfig } from "@/lib/server/ai";
 import { getCompanySnapshot, getNews, getQuote, type CompanySnapshot } from "@/lib/server/market-data";
 
 export const dynamic = "force-dynamic";
@@ -42,8 +42,8 @@ async function buildContext(ticker: string) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!process.env.OPENAI_API_KEY) {
-    return NextResponse.json({ error: "AI Copilot needs OPENAI_API_KEY in frontend/.env.local." }, { status: 503 });
+  if (!getAiConfig()) {
+    return NextResponse.json({ error: "AI Copilot needs OLLAMA_MODEL or OPENAI_API_KEY in frontend/.env.local." }, { status: 503 });
   }
 
   const body = await request.json().catch(() => null);
@@ -72,20 +72,18 @@ export async function POST(request: NextRequest) {
   ].join("\n");
 
   try {
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+    const { text, config } = await chat({
       temperature: 0.3,
-      max_tokens: 1200,
+      maxTokens: 1200,
       messages: [{ role: "system", content: system }, ...messages],
     });
     return NextResponse.json({
-      answer: completion.choices[0]?.message?.content || "",
+      answer: text,
+      model: config.label,
       sources: contexts.map((c) => ({ ticker: c.ticker, name: c.name })),
     });
   } catch (error: any) {
-    const status = error?.status === 401 ? 503 : 502;
-    const message = error?.status === 401 ? "OpenAI rejected the API key — update OPENAI_API_KEY." : error?.message || "AI request failed";
-    return NextResponse.json({ error: message }, { status });
+    const status = error instanceof AiUnavailableError ? 503 : 502;
+    return NextResponse.json({ error: error.message || "AI request failed" }, { status });
   }
 }

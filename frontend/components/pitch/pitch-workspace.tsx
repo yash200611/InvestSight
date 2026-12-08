@@ -23,6 +23,7 @@ interface Deck {
   slides: Slide[];
   ai_generated: boolean;
   ai_error?: string | null;
+  ai_model?: string | null;
   saved?: boolean;
 }
 
@@ -136,7 +137,7 @@ export default function PitchWorkspace({ initialTicker = "" }: { initialTicker?:
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <button type="submit" className="btn btn-primary" disabled={loading || !ticker.trim()}>
-            <Sparkles size={15} /> {loading ? "Generating…" : "Generate deck"}
+            <Sparkles size={15} /> {loading ? "Generating… (up to a minute with a local model)" : "Generate deck"}
           </button>
           {!user && <span style={{ fontSize: 12.5, color: "var(--text-3)" }}>Sign in to save decks to your account.</span>}
         </div>
@@ -148,7 +149,7 @@ export default function PitchWorkspace({ initialTicker = "" }: { initialTicker?:
         <>
           <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
             <span className={`badge ${deck.ai_generated ? "badge-brand" : "badge-warn"}`}>
-              {deck.ai_generated ? "AI-drafted from live data" : "Built from live data (AI unavailable)"}
+              {deck.ai_generated ? `AI-drafted from live data${deck.ai_model ? ` · ${deck.ai_model}` : ""}` : "Built from live data (AI unavailable)"}
             </span>
             {deck.saved && <span className="badge badge-pos">Saved to your account</span>}
             {deck.ai_error && <span style={{ fontSize: 12, color: "var(--text-3)" }}>AI: {deck.ai_error}</span>}

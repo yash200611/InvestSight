@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getAiConfig, ollamaBaseUrl } from '@/lib/server/ai';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,25 +34,36 @@ export async function GET() {
     }
   }
 
-  // Check OpenAI
-  const openaiKey = process.env.OPENAI_API_KEY;
-  if (!openaiKey) {
-    services.openai = { ok: false, message: 'OPENAI_API_KEY not configured' };
+  // Check AI provider (local Ollama takes precedence over OpenAI)
+  const ai = getAiConfig();
+  if (!ai) {
+    services.ai = { ok: false, message: 'No AI provider — set OLLAMA_MODEL or OPENAI_API_KEY' };
+  } else if (ai.provider === 'ollama') {
+    try {
+      const res = await fetch(`${ollamaBaseUrl()}/api/tags`, { signal: AbortSignal.timeout(3000), cache: 'no-store' });
+      const data = res.ok ? await res.json() : null;
+      const names: string[] = (data?.models || []).map((m: any) => m.name);
+      const installed = names.some((n) => n === ai.model || n === `${ai.model}:latest`);
+      services.ai = installed
+        ? { ok: true, message: `Connected (${ai.label})` }
+        : { ok: false, message: `Model "${ai.model}" not installed — run: ollama pull ${ai.model}` };
+    } catch {
+      services.ai = { ok: false, message: `Ollama not reachable at ${ollamaBaseUrl()} — run: ollama serve` };
+    }
   } else {
     try {
       const res = await fetch('https://api.openai.com/v1/models', {
-        headers: { Authorization: `Bearer ${openaiKey}` },
+        headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
         signal: AbortSignal.timeout(5000),
       });
-      if (res.status === 401) {
-        services.openai = { ok: false, message: 'Invalid API key — update OPENAI_API_KEY' };
-      } else if (!res.ok) {
-        services.openai = { ok: false, message: `HTTP ${res.status}` };
-      } else {
-        services.openai = { ok: true, message: 'Connected' };
-      }
+      services.ai =
+        res.status === 401
+          ? { ok: false, message: 'Invalid API key — update OPENAI_API_KEY' }
+          : res.ok
+            ? { ok: true, message: `Connected (${ai.label})` }
+            : { ok: false, message: `HTTP ${res.status}` };
     } catch {
-      services.openai = { ok: false, message: 'Connection failed' };
+      services.ai = { ok: false, message: 'Connection failed' };
     }
   }
 

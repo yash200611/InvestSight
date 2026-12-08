@@ -14,6 +14,7 @@ const SUGGESTIONS = [
 
 interface Turn extends CopilotMessage {
   sources?: { ticker: string; name: string }[];
+  model?: string;
 }
 
 export default function CopilotPage() {
@@ -37,7 +38,7 @@ export default function CopilotPage() {
     setLoading(true);
     try {
       const res = await askCopilot({ messages: next.map(({ role, content }) => ({ role, content })) });
-      setTurns([...next, { role: "assistant", content: res.answer, sources: res.sources }]);
+      setTurns([...next, { role: "assistant", content: res.answer, sources: res.sources, model: res.model }]);
     } catch (err: any) {
       setError(err.message || "Copilot request failed");
     } finally {
@@ -78,6 +79,7 @@ export default function CopilotPage() {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.6, color: "var(--text)" }}>{t.content}</div>
+              {t.model && <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>Answered by {t.model}</div>}
               {t.sources && t.sources.length > 0 && (
                 <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
                   <span style={{ fontSize: 11.5, color: "var(--text-3)" }}>Live data used:</span>
@@ -90,7 +92,7 @@ export default function CopilotPage() {
           </div>
         ))}
 
-        {loading && <div style={{ color: "var(--text-3)", fontSize: 13 }}>Pulling live data and thinking…</div>}
+        {loading && <div style={{ color: "var(--text-3)", fontSize: 13 }}>Pulling live data and running the model… (local models can take 10–30 s)</div>}
         {error && <div style={{ background: "var(--neg-soft)", color: "var(--neg)", padding: "10px 12px", borderRadius: 8, fontSize: 13 }}>{error}</div>}
         <div ref={endRef} />
       </div>

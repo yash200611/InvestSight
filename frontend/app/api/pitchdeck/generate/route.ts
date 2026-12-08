@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import OpenAI from "openai";
+import { chat, getAiConfig } from "@/lib/server/ai";
 import { getCompanySnapshot, getQuote, type CompanySnapshot } from "@/lib/server/market-data";
 import { getSupabaseServer, isSupabaseConfigured } from "@/lib/supabase/server";
 
@@ -134,7 +134,8 @@ export async function POST(request: NextRequest) {
   let aiGenerated = false;
   let aiError: string | null = null;
 
-  if (process.env.OPENAI_API_KEY) {
+  let aiModel: string | null = null;
+  if (getAiConfig()) {
     const facts = [
       `Deck type: ${deckType}`,
       advisors.length ? `Advisors: ${advisors.join(", ")}` : null,
@@ -145,12 +146,10 @@ export async function POST(request: NextRequest) {
       .join("\n");
 
     try {
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-      const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+      const { text, config } = await chat({
         temperature: 0.4,
-        max_tokens: 3000,
-        response_format: { type: "json_object" },
+        maxTokens: 3000,
+        json: true,
         messages: [
           {
             role: "system",
@@ -167,11 +166,12 @@ export async function POST(request: NextRequest) {
           },
         ],
       });
-      slides = parseAiSlides(completion.choices[0]?.message?.content || "");
+      aiModel = config.label;
+      slides = parseAiSlides(text);
       aiGenerated = Boolean(slides);
       if (!slides) aiError = "AI returned an unreadable response";
     } catch (error: any) {
-      aiError = error?.status === 401 ? "OpenAI key rejected" : error?.message || "AI generation failed";
+      aiError = error?.message || "AI generation failed";
     }
   }
 
@@ -202,6 +202,7 @@ export async function POST(request: NextRequest) {
     slides,
     ai_generated: aiGenerated,
     ai_error: aiError,
+    ai_model: aiGenerated ? aiModel : null,
     saved: Boolean(pitchId),
     created_at: new Date().toISOString(),
   });

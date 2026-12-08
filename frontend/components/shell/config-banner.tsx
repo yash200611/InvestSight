@@ -9,7 +9,7 @@ interface ServiceStatus {
 
 const SERVICE_LABELS: Record<string, string> = {
   finnhub: 'Finnhub',
-  openai: 'OpenAI',
+  ai: 'AI',
   supabase: 'Supabase',
 };
 

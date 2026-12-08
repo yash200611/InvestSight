@@ -5,6 +5,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ecf8e?logo=supabase&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-local%20LLM-000000?logo=ollama&logoColor=white)
 ![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o--mini-412991?logo=openai&logoColor=white)
 
 Every number on screen comes from reported data (Finnhub). When a figure is not reported, the app shows "—" instead of estimating it.
@@ -34,13 +35,15 @@ Browser (React, Next.js App Router)
 Next.js API routes  (frontend/app/api/*)    ← the backend
    │
    ├─ lib/server/market-data.ts   Finnhub → normalized company, quote, news and comps models
-   ├─ OpenAI (gpt-4o-mini)        copilot, deck drafting, insights; prompts limited to the fetched data
+   ├─ lib/server/ai.ts            one chat() entry point → local Ollama (e.g. qwen3:8b) or OpenAI;
+   │                              copilot, deck drafting, insights; prompts limited to the fetched data
    └─ Supabase                    Postgres with row-level security + Auth
 ```
 
 - **Backend-for-frontend:** provider keys stay on the server, the browser only calls `/api/*`, and routes return normalized shapes rather than raw vendor payloads.
 - **Row-level security:** API routes query Supabase as the signed-in user, so Postgres policies (`auth.uid() = user_id`) make sure no one can read or change another user's deals or decks.
 - **Caching:** Finnhub responses are cached for a set time per endpoint (quotes 30 s, news 15 min, fundamentals 1 h, profiles 24 h), which keeps the app inside the free tier's 60 requests/min.
+- **Pluggable LLM:** the AI features run fully on-device through Ollama's OpenAI-compatible API (no key, no cost) or on OpenAI, chosen by environment variable. Thinking mode is turned off for reasoning models, and insights load separately so a slow local model never holds up the page.
 - **Health checks:** `/api/health` checks each provider, and a banner in the app flags any key that is missing or invalid.
 
 ### API
@@ -53,7 +56,8 @@ Next.js API routes  (frontend/app/api/*)    ← the backend
 | POST | `/api/comps/run` | Comps table for `{ symbol, peers? }` |
 | GET | `/api/valuation/:ticker` | Valuation seed (revenue, EBITDA, net debt, shares) |
 | POST | `/api/valuation/run` | Implied valuation range + sensitivity |
-| GET | `/api/intelligence?symbol=` | Full company intelligence + AI insights |
+| GET | `/api/intelligence?symbol=` | Company intelligence (data) |
+| GET | `/api/intelligence/insights?symbol=` | AI-written highlights, risks, positioning |
 | GET | `/api/market-data?symbols=` | Batch live quotes |
 | POST | `/api/screening` | Screen by criteria |
 | POST | `/api/copilot` | AI analyst chat grounded in live data |
@@ -65,7 +69,7 @@ Next.js API routes  (frontend/app/api/*)    ← the backend
 
 ## Getting started
 
-**Requirements:** Node 18.17+ and three free accounts: [Finnhub](https://finnhub.io), [OpenAI](https://platform.openai.com) and [Supabase](https://supabase.com).
+**Requirements:** Node 18.17+, free [Finnhub](https://finnhub.io) and [Supabase](https://supabase.com) accounts, and an AI provider: either [Ollama](https://ollama.com) running locally (free) or an [OpenAI](https://platform.openai.com) key.
 
 ```bash
 git clone https://github.com/yash200611/InvestSight.git
@@ -73,6 +77,16 @@ cd InvestSight
 npm install
 cp frontend/.env.example frontend/.env.local   # then fill in the keys
 ```
+
+**Local AI (optional, free):**
+
+```bash
+ollama pull qwen3:8b        # ~5 GB; runs well on 16 GB RAM
+# frontend/.env.local
+OLLAMA_MODEL=qwen3:8b
+```
+
+When `OLLAMA_MODEL` is set it takes priority over `OPENAI_API_KEY`.
 
 **Database setup (one time):**
 1. Create a Supabase project.
@@ -88,12 +102,12 @@ npm run dev            # http://localhost:3000
 npm run build && npm start
 ```
 
-Visit `/api/health`. It should report `"ok": true` for Finnhub, OpenAI and Supabase.
+Visit `/api/health`. It should report `"ok": true` for Finnhub, AI and Supabase.
 
 ## Deployment (Vercel)
 
 1. Import the repo on [vercel.com/new](https://vercel.com/new) and set **Root Directory** to `frontend`.
-2. Add the four variables from `.env.example` under **Settings → Environment Variables**.
+2. Add the variables from `.env.example` under **Settings → Environment Variables**. Ollama runs on your own machine, so a hosted deploy needs `OPENAI_API_KEY`, or `OLLAMA_BASE_URL` pointing at an Ollama server you host.
 3. In Supabase **Authentication → URL Configuration**, set the Site URL to your Vercel domain and add `https://<your-domain>/auth/callback` to the redirect URLs.
 
 ## Project structure
