@@ -16,11 +16,13 @@ const SERVICE_LABELS: Record<string, string> = {
 export default function ConfigBanner() {
   const [broken, setBroken] = useState<{ name: string; message: string }[]>([]);
   const [dismissed, setDismissed] = useState(false);
+  const [hosted, setHosted] = useState(false);
 
   useEffect(() => {
     fetch('/api/health')
       .then(r => r.json())
       .then(data => {
+        setHosted(Boolean(data.hosted));
         if (!data.ok && data.services) {
           const issues = Object.entries(data.services as Record<string, ServiceStatus>)
             .filter(([, s]) => !s.ok)
@@ -57,16 +59,16 @@ export default function ConfigBanner() {
             </span>
           ))}
           <span style={{ marginLeft: 8 }}>
-            Fix in{' '}
-            <code style={{
-              fontFamily: 'monospace',
-              backgroundColor: '#FDE68A',
-              padding: '1px 5px',
-              borderRadius: 3,
-              fontSize: 12,
-            }}>
-              frontend/.env.local
-            </code>
+            {hosted ? (
+              <>Fix in Vercel → Project → Settings → <strong>Environment Variables</strong>, then redeploy.</>
+            ) : (
+              <>
+                Fix in{' '}
+                <code style={{ fontFamily: 'monospace', backgroundColor: '#FDE68A', padding: '1px 5px', borderRadius: 3, fontSize: 12 }}>
+                  frontend/.env.local
+                </code>
+              </>
+            )}
           </span>
         </div>
       </div>

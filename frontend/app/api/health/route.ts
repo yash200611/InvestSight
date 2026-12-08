@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { getAiConfig, ollamaBaseUrl } from '@/lib/server/ai';
+import { getAiConfig, ollamaBaseUrl, openaiBaseUrl } from '@/lib/server/ai';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,12 +10,13 @@ interface ServiceStatus {
 }
 
 export async function GET() {
+  const hosted = Boolean(process.env.VERCEL);
   const services: Record<string, ServiceStatus> = {};
 
   // Check Finnhub
   const finnhubKey = process.env.FINNHUB_API_KEY;
   if (!finnhubKey) {
-    services.finnhub = { ok: false, message: 'FINNHUB_API_KEY not configured' };
+    services.finnhub = { ok: false, message: 'FINNHUB_API_KEY not set — market data is unavailable' };
   } else {
     try {
       const res = await fetch(
@@ -48,11 +49,16 @@ export async function GET() {
         ? { ok: true, message: `Connected (${ai.label})` }
         : { ok: false, message: `Model "${ai.model}" not installed — run: ollama pull ${ai.model}` };
     } catch {
-      services.ai = { ok: false, message: `Ollama not reachable at ${ollamaBaseUrl()} — run: ollama serve` };
+      services.ai = {
+        ok: false,
+        message: process.env.VERCEL
+          ? 'Ollama runs on your own machine and is not reachable from Vercel — remove OLLAMA_MODEL and set OPENAI_API_KEY (OpenAI or Groq)'
+          : `Ollama not reachable at ${ollamaBaseUrl()} — run: ollama serve`,
+      };
     }
   } else {
     try {
-      const res = await fetch('https://api.openai.com/v1/models', {
+      const res = await fetch(`${openaiBaseUrl() || 'https://api.openai.com/v1'}/models`, {
         headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
         signal: AbortSignal.timeout(5000),
       });
@@ -89,5 +95,5 @@ export async function GET() {
   }
 
   const allOk = Object.values(services).every(s => s.ok);
-  return NextResponse.json({ ok: allOk, services });
+  return NextResponse.json({ ok: allOk, hosted, services });
 }

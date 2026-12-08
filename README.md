@@ -107,8 +107,21 @@ Visit `/api/health`. It should report `"ok": true` for Finnhub, AI and Supabase.
 ## Deployment (Vercel)
 
 1. Import the repo on [vercel.com/new](https://vercel.com/new) and set **Root Directory** to `frontend`.
-2. Add the variables from `.env.example` under **Settings → Environment Variables**. Ollama runs on your own machine, so a hosted deploy needs `OPENAI_API_KEY`, or `OLLAMA_BASE_URL` pointing at an Ollama server you host.
-3. In Supabase **Authentication → URL Configuration**, set the Site URL to your Vercel domain and add `https://<your-domain>/auth/callback` to the redirect URLs.
+2. In **Settings → Environment Variables**, add these (`.env.local` is never deployed):
+
+   | Variable | Value |
+   | --- | --- |
+   | `FINNHUB_API_KEY` | your Finnhub key |
+   | `OPENAI_API_KEY` | an OpenAI key, **or** a free [Groq](https://console.groq.com/keys) key |
+   | `OPENAI_BASE_URL` | Groq only: `https://api.groq.com/openai/v1` |
+   | `OPENAI_MODEL` | Groq only: `llama-3.3-70b-versatile` |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
+
+   Don't set `OLLAMA_MODEL` on Vercel. Ollama runs on your own machine, and the hosted app can't reach it.
+3. **Redeploy** (Deployments → ⋯ → Redeploy). `NEXT_PUBLIC_*` values are built into the bundle, so a redeploy is needed after changing them.
+4. In Supabase **Authentication → URL Configuration**, set the Site URL to your Vercel domain and add `https://<your-domain>/auth/callback` to the redirect URLs.
+5. Open `https://<your-domain>/api/health`. Every service should report `"ok": true`.
 
 ## Project structure
 

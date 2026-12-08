@@ -5,7 +5,8 @@ import OpenAI from "openai";
  *
  * Provider is chosen from env:
  *   - OLLAMA_MODEL set  → local Ollama (OpenAI-compatible API, no key, free)
- *   - else OPENAI_API_KEY → OpenAI (gpt-4o-mini)
+ *   - else OPENAI_API_KEY → OpenAI, or any OpenAI-compatible host when
+ *     OPENAI_BASE_URL is set (e.g. Groq: https://api.groq.com/openai/v1)
  */
 export type AiProvider = "ollama" | "openai";
 
@@ -21,9 +22,14 @@ export function getAiConfig(): AiConfig | null {
   }
   if (process.env.OPENAI_API_KEY) {
     const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
-    return { provider: "openai", model, label: `OpenAI · ${model}` };
+    const host = openaiBaseUrl() ? new URL(openaiBaseUrl()!).hostname.replace(/^api\./, "") : "OpenAI";
+    return { provider: "openai", model, label: `${host} · ${model}` };
   }
   return null;
+}
+
+export function openaiBaseUrl(): string | undefined {
+  return process.env.OPENAI_BASE_URL?.replace(/\/+$/, "") || undefined;
 }
 
 export function ollamaBaseUrl() {
@@ -33,7 +39,7 @@ export function ollamaBaseUrl() {
 function client(cfg: AiConfig) {
   return cfg.provider === "ollama"
     ? new OpenAI({ baseURL: `${ollamaBaseUrl()}/v1`, apiKey: "ollama", timeout: 180_000, maxRetries: 0 })
-    : new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000 });
+    : new OpenAI({ apiKey: process.env.OPENAI_API_KEY, baseURL: openaiBaseUrl(), timeout: 60_000 });
 }
 
 export class AiUnavailableError extends Error {}
@@ -73,7 +79,7 @@ export async function chat({ messages, temperature = 0.3, maxTokens = 1200, json
     if (cfg.provider === "ollama" && error?.status === 404) {
       throw new AiUnavailableError(`Ollama model "${cfg.model}" not found — run \`ollama pull ${cfg.model}\`.`);
     }
-    if (error?.status === 401) throw new AiUnavailableError("OpenAI rejected the API key — update OPENAI_API_KEY.");
+    if (error?.status === 401) throw new AiUnavailableError("The AI provider rejected OPENAI_API_KEY — update it.");
     throw new Error(error?.message || "AI request failed");
   }
 }
@@ -107,7 +113,7 @@ export async function chatStream({ messages, temperature = 0.3, maxTokens = 900 
     if (cfg.provider === "ollama" && error?.status === 404) {
       throw new AiUnavailableError(`Ollama model "${cfg.model}" not found — run \`ollama pull ${cfg.model}\`.`);
     }
-    if (error?.status === 401) throw new AiUnavailableError("OpenAI rejected the API key — update OPENAI_API_KEY.");
+    if (error?.status === 401) throw new AiUnavailableError("The AI provider rejected OPENAI_API_KEY — update it.");
     throw new Error(error?.message || "AI request failed");
   }
 
