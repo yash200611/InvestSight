@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextResponse } from "next/server";
 import { getValuationSeed } from "@/lib/server/market-data";
 
@@ -7,6 +8,6 @@ export async function GET(_request: Request, { params }: { params: { ticker: str
   try {
     return NextResponse.json(await getValuationSeed(params.ticker));
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to fetch valuation data" }, { status: 500 });
+    return publicError(error, "Failed to fetch valuation data", 500);
   }
 }

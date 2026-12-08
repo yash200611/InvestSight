@@ -1,3 +1,4 @@
+import { publicError, publicMessage } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { AiUnavailableError, chatStream, getAiConfig } from "@/lib/server/ai";
 import { getCompanySnapshot, getNews, getQuote, type CompanySnapshot } from "@/lib/server/market-data";
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     const status = error instanceof AiUnavailableError ? 503 : 502;
-    return NextResponse.json({ error: error.message || "AI request failed" }, { status });
+    return publicError(error, "AI request failed", status);
   }
 
   // Stream plain-text deltas; metadata travels in headers so the client can
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
       try {
         for await (const delta of started.stream) controller.enqueue(encoder.encode(delta));
       } catch (error: any) {
-        controller.enqueue(encoder.encode(`\n\n[Generation stopped: ${error?.message || "model error"}]`));
+        controller.enqueue(encoder.encode(`\n\n[Generation stopped: ${publicMessage(error, "model error")}]`));
       } finally {
         controller.close();
       }

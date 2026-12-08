@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { screenStocks } from "@/lib/server/market-data";
 
@@ -18,7 +19,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ rows, count: rows.length, asOf: Date.now() });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Screening failed" }, { status: 500 });
+    return publicError(error, "Screening failed", 500);
   }
 }
 

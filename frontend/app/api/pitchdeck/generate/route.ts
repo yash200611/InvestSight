@@ -1,3 +1,4 @@
+import { publicError, publicMessage } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { chat, getAiConfig } from "@/lib/server/ai";
 import { getCompanySnapshot, getQuote, type CompanySnapshot } from "@/lib/server/market-data";
@@ -123,7 +124,7 @@ export async function POST(request: NextRequest) {
     acquirer = await getCompanySnapshot(symbol);
     if (targetSymbol) target = await getCompanySnapshot(targetSymbol);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Company data unavailable" }, { status: 404 });
+    return publicError(error, "Company data unavailable", 404);
   }
   const [aQuote, tQuote] = await Promise.all([
     getQuote(symbol).catch(() => null),
@@ -171,7 +172,8 @@ export async function POST(request: NextRequest) {
       aiGenerated = Boolean(slides);
       if (!slides) aiError = "AI returned an unreadable response";
     } catch (error: any) {
-      aiError = error?.message || "AI generation failed";
+      console.error("[pitch] AI generation failed:", error?.message || error);
+      aiError = publicMessage(error, "AI generation failed");
     }
   }
 

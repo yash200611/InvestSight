@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/supabase/server";
 import { parseDealInput } from "@/lib/server/deals";
@@ -13,7 +14,7 @@ export async function GET() {
     .select("*")
     .order("updated_at", { ascending: false });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return publicError(error, "Database request failed");
   return NextResponse.json(data);
 }
 
@@ -30,6 +31,6 @@ export async function POST(request: NextRequest) {
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return publicError(error, "Database request failed");
   return NextResponse.json(data, { status: 201 });
 }

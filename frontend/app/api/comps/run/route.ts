@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getComps } from "@/lib/server/market-data";
 
@@ -12,6 +13,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(await getComps(symbol, peers));
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Comps analysis failed" }, { status: 500 });
+    return publicError(error, "Comps analysis failed", 500);
   }
 }

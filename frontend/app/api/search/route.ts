@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { searchCompanies } from "@/lib/server/market-data";
 
@@ -10,6 +11,6 @@ export async function GET(request: NextRequest) {
   try {
     return NextResponse.json(await searchCompanies(q));
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Search failed" }, { status: 500 });
+    return publicError(error, "Search failed", 500);
   }
 }

@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { generateAiInsights, getCompanySnapshot } from "@/lib/server/market-data";
 import { getAiConfig } from "@/lib/server/ai";
@@ -17,6 +18,6 @@ export async function GET(request: NextRequest) {
     const insights = await generateAiInsights(company);
     return NextResponse.json({ insights, model: insights ? ai.label : null });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to generate insights" }, { status: 500 });
+    return publicError(error, "Failed to generate insights", 500);
   }
 }

@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextResponse } from "next/server";
 import { getCompanySnapshot } from "@/lib/server/market-data";
 
@@ -8,6 +9,6 @@ export async function GET(_request: Request, { params }: { params: { ticker: str
     const company = await getCompanySnapshot(params.ticker);
     return NextResponse.json(company);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to fetch company data" }, { status: 500 });
+    return publicError(error, "Failed to fetch company data", 500);
   }
 }

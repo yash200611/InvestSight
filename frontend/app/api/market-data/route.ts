@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getQuotes } from "@/lib/server/market-data";
 
@@ -15,6 +16,6 @@ export async function GET(request: NextRequest) {
     const quotes = await getQuotes(symbols);
     return NextResponse.json({ quotes, asOf: Date.now() });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to fetch market data" }, { status: 500 });
+    return publicError(error, "Failed to fetch market data", 500);
   }
 }

@@ -19,9 +19,20 @@ export default function ConfigBanner() {
   const [hosted, setHosted] = useState(false);
 
   useEffect(() => {
-    fetch('/api/health')
+    // Developer-only. In production the banner appears only for someone who
+    // opened the site with ?diagnostics=<DIAGNOSTICS_TOKEN> (kept for the tab session).
+    let token: string | null = null;
+    if (process.env.NODE_ENV === 'production') {
+      try {
+        token = new URLSearchParams(window.location.search).get('diagnostics') || sessionStorage.getItem('investsight:diagnostics');
+        if (token) sessionStorage.setItem('investsight:diagnostics', token);
+      } catch {}
+      if (!token) return;
+    }
+    fetch(`/api/health${token ? `?token=${encodeURIComponent(token)}` : ''}`)
       .then(r => r.json())
       .then(data => {
+        if (!data.verbose) return;
         setHosted(Boolean(data.hosted));
         if (!data.ok && data.services) {
           const issues = Object.entries(data.services as Record<string, ServiceStatus>)

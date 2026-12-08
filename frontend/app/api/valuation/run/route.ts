@@ -1,3 +1,4 @@
+import { publicError } from "@/lib/server/errors";
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -101,10 +102,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Valuation error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Valuation failed' },
-      { status: 500 }
-    );
+    return publicError(error, 'Valuation failed', 500);
   }
 }
 

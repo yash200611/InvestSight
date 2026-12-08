@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { diagnosticsEnabled } from '@/lib/server/errors';
 import { createClient } from '@supabase/supabase-js';
 import { getAiConfig, ollamaBaseUrl, openaiBaseUrl } from '@/lib/server/ai';
 
@@ -9,7 +10,8 @@ interface ServiceStatus {
   message: string;
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const verbose = diagnosticsEnabled(request.nextUrl.searchParams.get('token'));
   const hosted = Boolean(process.env.VERCEL);
   const services: Record<string, ServiceStatus> = {};
 
@@ -20,8 +22,8 @@ export async function GET() {
   } else {
     try {
       const res = await fetch(
-        `https://finnhub.io/api/v1/stock/profile2?symbol=AAPL&token=${finnhubKey}`,
-        { signal: AbortSignal.timeout(5000) }
+        'https://finnhub.io/api/v1/stock/profile2?symbol=AAPL',
+        { headers: { 'X-Finnhub-Token': finnhubKey }, signal: AbortSignal.timeout(5000), cache: 'no-store' }
       );
       if (res.status === 401 || res.status === 403) {
         services.finnhub = { ok: false, message: 'Invalid API key — update FINNHUB_API_KEY' };
@@ -95,5 +97,15 @@ export async function GET() {
   }
 
   const allOk = Object.values(services).every(s => s.ok);
-  return NextResponse.json({ ok: allOk, hosted, services });
+  for (const [name, s] of Object.entries(services)) {
+    if (!s.ok) console.error(`[health] ${name}: ${s.message}`);
+  }
+  if (!verbose) {
+    // Public callers learn only up/down — never which key is missing or why.
+    const summary = Object.fromEntries(
+      Object.entries(services).map(([name, s]) => [name, { ok: s.ok, message: s.ok ? 'Operational' : 'Degraded' }])
+    );
+    return NextResponse.json({ ok: allOk, services: summary });
+  }
+  return NextResponse.json({ ok: allOk, hosted, verbose: true, services });
 }
