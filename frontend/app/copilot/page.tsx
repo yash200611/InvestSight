@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bot, Send, User } from "lucide-react";
-import { askCopilot, type CopilotMessage } from "../../lib/api";
+import { Bot, Send, Square, User } from "lucide-react";
+import { streamCopilot, type CopilotMessage } from "../../lib/api";
+import Markdown from "../../components/copilot/markdown";
 
 const SUGGESTIONS = [
   "Compare NVDA and AMD on valuation and margins",
@@ -21,29 +22,72 @@ export default function CopilotPage() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [waiting, setWaiting] = useState(false); // true until the first token arrives
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [turns, loading]);
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns, waiting]);
+
+  useEffect(() => {
+    if (!loading) return;
+    const started = Date.now();
+    setElapsed(0);
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [loading]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   async function send(text: string) {
     const question = text.trim();
     if (!question || loading) return;
-    const next: Turn[] = [...turns, { role: "user", content: question }];
-    setTurns(next);
+    const history: Turn[] = [...turns, { role: "user", content: question }];
+    setTurns(history);
     setInput("");
     setError(null);
     setLoading(true);
+    setWaiting(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const patchAnswer = (fn: (t: Turn) => Turn) =>
+      setTurns((all) => {
+        const copy = [...all];
+        const last = copy[copy.length - 1];
+        if (last?.role === "assistant") copy[copy.length - 1] = fn(last);
+        return copy;
+      });
+
     try {
-      const res = await askCopilot({ messages: next.map(({ role, content }) => ({ role, content })) });
-      setTurns([...next, { role: "assistant", content: res.answer, sources: res.sources, model: res.model }]);
+      await streamCopilot(
+        { messages: history.map(({ role, content }) => ({ role, content })) },
+        {
+          signal: controller.signal,
+          onStart: ({ model, sources }) =>
+            setTurns((all) => [...all, { role: "assistant", content: "", sources, model: model ?? undefined }]),
+          onDelta: (delta) => {
+            setWaiting(false);
+            patchAnswer((t) => ({ ...t, content: t.content + delta }));
+          },
+        }
+      );
     } catch (err: any) {
-      setError(err.message || "Copilot request failed");
+      if (err?.name !== "AbortError") setError(err.message || "Copilot request failed");
     } finally {
+      // Drop an empty assistant bubble (e.g. stopped before the first token).
+      setTurns((all) => (all[all.length - 1]?.role === "assistant" && !all[all.length - 1].content ? all.slice(0, -1) : all));
       setLoading(false);
+      setWaiting(false);
+      abortRef.current = null;
     }
+  }
+
+  function stop() {
+    abortRef.current?.abort();
   }
 
   return (
@@ -78,7 +122,7 @@ export default function CopilotPage() {
               {t.role === "user" ? <User size={15} /> : <Bot size={15} />}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.6, color: "var(--text)" }}>{t.content}</div>
+              {t.role === "assistant" ? <Markdown text={t.content} /> : <div style={{ whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.6, color: "var(--text)" }}>{t.content}</div>}
               {t.model && <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>Answered by {t.model}</div>}
               {t.sources && t.sources.length > 0 && (
                 <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -92,7 +136,12 @@ export default function CopilotPage() {
           </div>
         ))}
 
-        {loading && <div style={{ color: "var(--text-3)", fontSize: 13 }}>Pulling live data and running the model… (local models can take 10–30 s)</div>}
+        {loading && (
+          <div style={{ color: "var(--text-3)", fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}>
+            <span className="live-dot" />
+            {waiting ? `Pulling live data and starting the model… ${elapsed}s` : `Writing… ${elapsed}s`}
+          </div>
+        )}
         {error && <div style={{ background: "var(--neg-soft)", color: "var(--neg)", padding: "10px 12px", borderRadius: 8, fontSize: 13 }}>{error}</div>}
         <div ref={endRef} />
       </div>
@@ -105,9 +154,15 @@ export default function CopilotPage() {
         style={{ display: "flex", gap: 8, marginTop: 12 }}
       >
         <input className="input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask about a company, sector or deal…" maxLength={2000} />
-        <button className="btn btn-primary" type="submit" disabled={loading || !input.trim()}>
-          <Send size={15} /> Ask
-        </button>
+        {loading ? (
+          <button className="btn btn-ghost" type="button" onClick={stop}>
+            <Square size={13} /> Stop
+          </button>
+        ) : (
+          <button className="btn btn-primary" type="submit" disabled={!input.trim()}>
+            <Send size={15} /> Ask
+          </button>
+        )}
       </form>
       <p style={{ fontSize: 11.5, color: "var(--text-3)", marginTop: 8 }}>AI-generated analysis for research purposes only — not investment advice.</p>
     </div>

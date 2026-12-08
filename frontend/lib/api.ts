@@ -167,8 +167,46 @@ export interface CopilotMessage {
   content: string;
 }
 
-export async function askCopilot(payload: { messages: CopilotMessage[]; tickers?: string[] }) {
-  return apiFetch("/copilot", { method: "POST", body: JSON.stringify(payload) });
+/**
+ * Stream a copilot answer. `onStart` fires once headers arrive (model + live
+ * data sources), `onDelta` for every chunk of text.
+ */
+export async function streamCopilot(
+  payload: { messages: CopilotMessage[]; tickers?: string[] },
+  handlers: {
+    onStart?: (meta: { model: string | null; sources: { ticker: string; name: string }[] }) => void;
+    onDelta: (text: string) => void;
+    signal?: AbortSignal;
+  }
+) {
+  const res = await fetch(`${API_BASE}/copilot`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: handlers.signal,
+  });
+  if (!res.ok || !res.body) {
+    let message = "Copilot request failed";
+    try {
+      const body = await res.json();
+      if (typeof body?.error === "string") message = body.error;
+    } catch {}
+    throw new Error(message);
+  }
+  const model = res.headers.get("X-AI-Model");
+  let sources: { ticker: string; name: string }[] = [];
+  try {
+    sources = JSON.parse(decodeURIComponent(res.headers.get("X-AI-Sources") || "%5B%5D"));
+  } catch {}
+  handlers.onStart?.({ model: model ? decodeURIComponent(model) : null, sources });
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    handlers.onDelta(decoder.decode(value, { stream: true }));
+  }
 }
 
 export async function listPitchDecks() {

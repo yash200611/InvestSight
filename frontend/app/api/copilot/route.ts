@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AiUnavailableError, chat, getAiConfig } from "@/lib/server/ai";
+import { AiUnavailableError, chatStream, getAiConfig } from "@/lib/server/ai";
 import { getCompanySnapshot, getNews, getQuote, type CompanySnapshot } from "@/lib/server/market-data";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ async function buildContext(ticker: string) {
     `TTM revenue ${m(company.revenue)}, EBITDA ${m(company.ebitda)} (${p(company.ebitdaMargin)} margin), net income ${m(company.netIncome)}`,
     `Revenue growth YoY ${p(company.growth)}; ROE ${p(company.roe * 100)}; Debt/Equity ${company.debtToEquity ? company.debtToEquity.toFixed(2) : "n/a"}; Beta ${company.beta ? company.beta.toFixed(2) : "n/a"}`,
     `EV/Revenue ${x(company.evToRevenue)}, EV/EBITDA ${x(company.evToEbitda)}, P/E ${x(company.peRatio)}`,
-    news.length ? `Recent headlines:\n${news.slice(0, 5).map((n) => `- ${new Date(n.datetime * 1000).toISOString().slice(0, 10)} ${n.source}: ${n.headline}`).join("\n")}` : "No recent headlines.",
+    news.length ? `Recent headlines:\n${news.slice(0, 3).map((n) => `- ${new Date(n.datetime * 1000).toISOString().slice(0, 10)} ${n.source}: ${n.headline}`).join("\n")}` : "No recent headlines.",
   ];
   return { ticker: company.ticker, name: company.name, text: lines.join("\n") };
 }
@@ -65,25 +65,46 @@ export async function POST(request: NextRequest) {
   const system = [
     "You are InvestSight Copilot, an equity research and investment banking analyst.",
     "Ground every number in the LIVE DATA section. If a figure is not there, say it is not available rather than estimating it.",
-    "Be concise and structured (short headers, bullets). Distinguish facts from your analytical judgement. This is not investment advice.",
+    "Be concise: under 250 words, short headers and bullets, a one-line bottom line at the end. Distinguish facts from your analytical judgement. This is not investment advice.",
     contexts.length
       ? `\nLIVE DATA (Finnhub, as of ${new Date().toISOString().slice(0, 16)}Z):\n\n${contexts.map((c) => c.text).join("\n\n")}`
       : "\nNo company data was loaded for this question. If the user is asking about a specific company, ask them for its ticker.",
   ].join("\n");
 
+  let started: Awaited<ReturnType<typeof chatStream>>;
   try {
-    const { text, config } = await chat({
+    started = await chatStream({
       temperature: 0.3,
-      maxTokens: 1200,
+      maxTokens: 700,
       messages: [{ role: "system", content: system }, ...messages],
-    });
-    return NextResponse.json({
-      answer: text,
-      model: config.label,
-      sources: contexts.map((c) => ({ ticker: c.ticker, name: c.name })),
     });
   } catch (error: any) {
     const status = error instanceof AiUnavailableError ? 503 : 502;
     return NextResponse.json({ error: error.message || "AI request failed" }, { status });
   }
+
+  // Stream plain-text deltas; metadata travels in headers so the client can
+  // render sources and the model label before the first token arrives.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for await (const delta of started.stream) controller.enqueue(encoder.encode(delta));
+      } catch (error: any) {
+        controller.enqueue(encoder.encode(`\n\n[Generation stopped: ${error?.message || "model error"}]`));
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+      "X-AI-Model": encodeURIComponent(started.config.label),
+      "X-AI-Sources": encodeURIComponent(JSON.stringify(contexts.map((c) => ({ ticker: c.ticker, name: c.name })))),
+    },
+  });
 }

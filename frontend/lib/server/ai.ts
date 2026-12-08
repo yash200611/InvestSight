@@ -77,3 +77,72 @@ export async function chat({ messages, temperature = 0.3, maxTokens = 1200, json
     throw new Error(error?.message || "AI request failed");
   }
 }
+
+/**
+ * Streaming variant of chat(): yields text deltas as the model produces them,
+ * so the UI can render the answer immediately instead of after the full
+ * completion (local models can take a minute for a long answer).
+ * Connection/config errors are thrown before the first yield.
+ */
+export async function chatStream({ messages, temperature = 0.3, maxTokens = 900 }: Omit<ChatOptions, "json">): Promise<{ config: AiConfig; stream: AsyncGenerator<string> }> {
+  const cfg = getAiConfig();
+  if (!cfg) throw new AiUnavailableError("No AI provider configured — set OLLAMA_MODEL or OPENAI_API_KEY in frontend/.env.local.");
+
+  const params: Record<string, unknown> = {
+    model: cfg.model,
+    messages,
+    temperature,
+    max_tokens: maxTokens,
+    stream: true,
+    ...(cfg.provider === "ollama" ? { reasoning_effort: "none" } : {}),
+  };
+
+  let completion: AsyncIterable<any>;
+  try {
+    completion = (await client(cfg).chat.completions.create(params as any)) as any;
+  } catch (error: any) {
+    if (cfg.provider === "ollama" && /connect|fetch failed|ECONNREFUSED/i.test(`${error?.code} ${error?.message}`)) {
+      throw new AiUnavailableError(`Can't reach Ollama at ${ollamaBaseUrl()} — start it with \`ollama serve\`.`);
+    }
+    if (cfg.provider === "ollama" && error?.status === 404) {
+      throw new AiUnavailableError(`Ollama model "${cfg.model}" not found — run \`ollama pull ${cfg.model}\`.`);
+    }
+    if (error?.status === 401) throw new AiUnavailableError("OpenAI rejected the API key — update OPENAI_API_KEY.");
+    throw new Error(error?.message || "AI request failed");
+  }
+
+  async function* deltas() {
+    let inThink = false;
+    let pending = "";
+    for await (const chunk of completion) {
+      pending += chunk?.choices?.[0]?.delta?.content ?? "";
+      // Drop any <think>…</think> span a reasoning model still emits.
+      let out = "";
+      while (pending) {
+        if (inThink) {
+          const end = pending.indexOf("</think>");
+          if (end === -1) { pending = pending.slice(-8); break; }
+          pending = pending.slice(end + 8);
+          inThink = false;
+        } else {
+          const start = pending.indexOf("<think>");
+          if (start === -1) {
+            // Hold back a possible partial "<think" tag at the end.
+            const hold = pending.lastIndexOf("<");
+            const safe = hold !== -1 && pending.length - hold < 7 ? hold : pending.length;
+            out += pending.slice(0, safe);
+            pending = pending.slice(safe);
+            break;
+          }
+          out += pending.slice(0, start);
+          pending = pending.slice(start + 7);
+          inThink = true;
+        }
+      }
+      if (out) yield out;
+    }
+    if (!inThink && pending) yield pending;
+  }
+
+  return { config: cfg, stream: deltas() };
+}

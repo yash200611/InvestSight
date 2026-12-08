@@ -49,6 +49,15 @@ export default function PitchWorkspace({ initialTicker = "" }: { initialTicker?:
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedDeck[]>([]);
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!loading) return;
+    const started = Date.now();
+    setElapsed(0);
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [loading]);
 
   useEffect(() => {
     if (!user) return setSaved([]);
@@ -137,9 +146,14 @@ export default function PitchWorkspace({ initialTicker = "" }: { initialTicker?:
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <button type="submit" className="btn btn-primary" disabled={loading || !ticker.trim()}>
-            <Sparkles size={15} /> {loading ? "Generating… (up to a minute with a local model)" : "Generate deck"}
+            <Sparkles size={15} /> {loading ? `Generating… ${elapsed}s` : "Generate deck"}
           </button>
-          {!user && <span style={{ fontSize: 12.5, color: "var(--text-3)" }}>Sign in to save decks to your account.</span>}
+          {loading && (
+            <span style={{ fontSize: 12.5, color: "var(--text-3)", display: "flex", alignItems: "center", gap: 6 }}>
+              <span className="live-dot" /> Pulling live fundamentals and drafting slides — a local model takes 1–2 minutes.
+            </span>
+          )}
+          {!loading && !user && <span style={{ fontSize: 12.5, color: "var(--text-3)" }}>Sign in to save decks to your account.</span>}
         </div>
       </form>
 
